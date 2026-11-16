@@ -6,9 +6,9 @@
   const LEGAL = {
     owner: 'Antoine Simon',            // responsable du traitement, éditeur et directeur de la publication
     email: '',                         // adresse de contact dédiée (vide : le formulaire de l'appli sert de contact)
-    updated: '22 octobre 2026',
-    version: '2026-10-22-1',
-    changes: 'les e-mails de confirmation et de mot de passe partent désormais par Brevo, un prestataire français'   // résumé affiché aux comptes existants
+    updated: '16 novembre 2026',
+    version: '2026-11-16-1',
+    changes: 'tu peux indiquer ta profession (facultatif), visible seulement par toi et le staff de ton équipe'   // résumé affiché aux comptes existants
 
   };
   const $ = s => document.querySelector(s);
@@ -23,7 +23,7 @@
         <ul>
           <li>On garde seulement ce qu’il faut pour que l’appli marche avec ton équipe.</li>
           <li>Pas de pub, on ne vend rien, on ne donne tes infos à personne pour faire du commerce.</li>
-          <li>Ton téléphone et ta date de naissance : seulement toi et les coachs de ton équipe les voient.</li>
+          <li>Ton téléphone, ta date de naissance et ta profession : seulement toi et le staff de ton équipe les voient.</li>
           <li>Moins de 15 ans : c’est un parent qui crée et gère le compte.</li>
           <li>Tu peux tout effacer quand tu veux : Compte → « Supprimer mon compte ».</li>
         </ul>
@@ -40,7 +40,7 @@
           <tr><td><strong>Compte</strong> : e-mail, mot de passe (chiffré, illisible même pour nous), prénom ou pseudo</td><td>Vous connecter, vous relier à vos équipes, vous envoyer les e-mails de confirmation et de mot de passe oublié</td><td>Exécution du service (contrat)</td></tr>
           <tr><td><strong>Âge et accord parental</strong> : compte d’un jeune de moins de 15 ans géré par un parent, e-mail du parent, date de l’accord et de l’acceptation des conditions</td><td>Respecter la loi sur les mineurs et pouvoir prouver l’accord</td><td>Obligation légale</td></tr>
           <tr><td><strong>Profil sportif</strong> (facultatif) : photo, postes, numéro, pied fort, taille, poids, présentation</td><td>Que vos coéquipiers et vos coachs vous reconnaissent, préparer les compositions</td><td>Votre consentement (vous choisissez de le remplir et pouvez l’effacer)</td></tr>
-          <tr><td><strong>Infos privées</strong> (facultatif) : téléphone, date de naissance, contact d’urgence</td><td>Que le staff de votre équipe puisse vous joindre, ou joindre un proche en cas d’urgence</td><td>Votre consentement</td></tr>
+          <tr><td><strong>Infos privées</strong> (facultatif) : téléphone, date de naissance, contact d’urgence, profession</td><td>Que le staff de votre équipe puisse vous joindre, joindre un proche en cas d’urgence, et tenir compte de vos horaires de travail</td><td>Votre consentement</td></tr>
           <tr><td><strong>Vie d’équipe</strong> : stratégies, formations, commentaires, agenda, réponses aux convocations, feuilles de match, demandes d’adhésion, qui a ouvert une stratégie</td><td>Le cœur de l’appli : partager les stratégies, organiser les matchs et entraînements</td><td>Exécution du service (contrat)</td></tr>
           <tr><td><strong>Notifications</strong> : adresse technique de votre appareil</td><td>Vous prévenir des convocations, compos, stratégies et demandes d’adhésion</td><td>Votre consentement (autorisation de l’appareil)</td></tr>
           <tr><td><strong>Mesure d’audience anonyme</strong> : onglet ouvert, origine du clic (barre du bas, tuile, notification), téléphone ou ordinateur, appli installée ou non, <strong>sans aucun identifiant</strong> ; nombre de personnes actives par jour, semaine et mois</td><td>Savoir quelles parties de l’appli servent, sans savoir qui fait quoi</td><td>Intérêt légitime (mesure d’audience dispensée de consentement selon la CNIL) ; vous pouvez vous y opposer (onglet Cookies)</td></tr>

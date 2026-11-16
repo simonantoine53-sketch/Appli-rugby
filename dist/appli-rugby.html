@@ -1825,6 +1825,25 @@ img, svg { -webkit-user-drag: none; }
   .hub-account .avatar-dot { width: 40px; height: 40px; }
 }
 
+/* ---------- Vie du club : programme du club et événements du club (js/club.js) ---------- */
+.club-h3 { margin: 14px 0 2px; font-size: 18px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.club-h3 .muted { font-size: 14px; font-weight: 600; }
+.club-program > .club-h3:first-child { margin-top: 4px; }
+.club-empty { margin: 4px 0 6px; }
+.ev-card.club-ev:not(.is-mine):not(.is-club) { cursor: default; }
+.ev-card.club-ev.clickable { cursor: pointer; }
+.ev-card.is-club { border-left: 4px solid var(--accent); }
+.ev-date.club { background: var(--neutral-soft); color: var(--neutral-ink); }
+.ev-kind.club { background: var(--neutral-soft); color: var(--neutral-ink); }
+.club-team { font-weight: 700; color: var(--text); }
+.club-ev-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.club-home { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.club-home-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.club-home-list li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 15px; }
+.club-home-when { font-weight: 700; min-width: 74px; text-transform: capitalize; color: var(--muted); font-size: 14px; }
+.club-home-what { min-width: 0; overflow-wrap: anywhere; }
+.club-home .linkish { align-self: flex-start; }
+
 </style>
 
 <div id="announce-bar" class="announce-bar hidden"></div>
@@ -2386,6 +2405,34 @@ img, svg { -webkit-user-drag: none; }
   </div>
 </div>
 
+<!-- Événement du club (bureau) : soirée, tournoi, réunion… visible par tout le club -->
+<div id="modal-club-event" class="modal hidden">
+  <div class="modal-box auth-box">
+    <div class="modal-head">
+      <strong id="club-event-title">Événement du club</strong>
+      <button class="btn-close" data-close="modal-club-event" title="Fermer">✕</button>
+    </div>
+    <form id="club-event-form" class="form event-form">
+      <div class="seg-row" role="radiogroup" aria-label="Type d’événement du club">
+        <label><input type="radio" name="ce-kind" value="soiree" checked><span>Soirée</span></label>
+        <label><input type="radio" name="ce-kind" value="tournoi"><span>Tournoi</span></label>
+        <label><input type="radio" name="ce-kind" value="reunion"><span>Réunion</span></label>
+        <label><input type="radio" name="ce-kind" value="autre"><span>Autre</span></label>
+      </div>
+      <label>Titre<input id="ce-title" type="text" maxlength="80" required placeholder="Ex. Soirée du club, tournoi des jeunes"></label>
+      <div class="form-row">
+        <label>Date<input id="ce-date" type="date" required></label>
+        <label>Début<input id="ce-time" type="time" required></label>
+        <label>Fin<input id="ce-end" type="time" title="Heure de fin (facultatif)"></label>
+      </div>
+      <label>Lieu<input id="ce-location" type="text" maxlength="200" placeholder="Ex. Club-house"></label>
+      <label>Infos pour le club<textarea id="ce-notes" class="admin-textarea" rows="3" maxlength="2000" placeholder="Programme, tarif, inscription… (facultatif)"></textarea></label>
+      <p id="ce-error" class="form-error" role="alert"></p>
+      <button id="ce-submit" class="btn primary wide" type="submit">Enregistrer</button>
+    </form>
+  </div>
+</div>
+
 <!-- Import du calendrier des matchs (.ics) -->
 <div id="modal-calendar" class="modal hidden">
   <div class="modal-box auth-box">
@@ -2560,9 +2607,9 @@ img, svg { -webkit-user-drag: none; }
   const LEGAL = {
     owner: 'Antoine Simon',            // responsable du traitement, éditeur et directeur de la publication
     email: '',                         // adresse de contact dédiée (vide : le formulaire de l'appli sert de contact)
-    updated: '22 octobre 2026',
-    version: '2026-10-22-1',
-    changes: 'les e-mails de confirmation et de mot de passe partent désormais par Brevo, un prestataire français'   // résumé affiché aux comptes existants
+    updated: '16 novembre 2026',
+    version: '2026-11-16-1',
+    changes: 'tu peux indiquer ta profession (facultatif), visible seulement par toi et le staff de ton équipe'   // résumé affiché aux comptes existants
 
   };
   const $ = s => document.querySelector(s);
@@ -2577,7 +2624,7 @@ img, svg { -webkit-user-drag: none; }
         <ul>
           <li>On garde seulement ce qu’il faut pour que l’appli marche avec ton équipe.</li>
           <li>Pas de pub, on ne vend rien, on ne donne tes infos à personne pour faire du commerce.</li>
-          <li>Ton téléphone et ta date de naissance : seulement toi et les coachs de ton équipe les voient.</li>
+          <li>Ton téléphone, ta date de naissance et ta profession : seulement toi et le staff de ton équipe les voient.</li>
           <li>Moins de 15 ans : c’est un parent qui crée et gère le compte.</li>
           <li>Tu peux tout effacer quand tu veux : Compte → « Supprimer mon compte ».</li>
         </ul>
@@ -2594,7 +2641,7 @@ img, svg { -webkit-user-drag: none; }
           <tr><td><strong>Compte</strong> : e-mail, mot de passe (chiffré, illisible même pour nous), prénom ou pseudo</td><td>Vous connecter, vous relier à vos équipes, vous envoyer les e-mails de confirmation et de mot de passe oublié</td><td>Exécution du service (contrat)</td></tr>
           <tr><td><strong>Âge et accord parental</strong> : compte d’un jeune de moins de 15 ans géré par un parent, e-mail du parent, date de l’accord et de l’acceptation des conditions</td><td>Respecter la loi sur les mineurs et pouvoir prouver l’accord</td><td>Obligation légale</td></tr>
           <tr><td><strong>Profil sportif</strong> (facultatif) : photo, postes, numéro, pied fort, taille, poids, présentation</td><td>Que vos coéquipiers et vos coachs vous reconnaissent, préparer les compositions</td><td>Votre consentement (vous choisissez de le remplir et pouvez l’effacer)</td></tr>
-          <tr><td><strong>Infos privées</strong> (facultatif) : téléphone, date de naissance, contact d’urgence</td><td>Que le staff de votre équipe puisse vous joindre, ou joindre un proche en cas d’urgence</td><td>Votre consentement</td></tr>
+          <tr><td><strong>Infos privées</strong> (facultatif) : téléphone, date de naissance, contact d’urgence, profession</td><td>Que le staff de votre équipe puisse vous joindre, joindre un proche en cas d’urgence, et tenir compte de vos horaires de travail</td><td>Votre consentement</td></tr>
           <tr><td><strong>Vie d’équipe</strong> : stratégies, formations, commentaires, agenda, réponses aux convocations, feuilles de match, demandes d’adhésion, qui a ouvert une stratégie</td><td>Le cœur de l’appli : partager les stratégies, organiser les matchs et entraînements</td><td>Exécution du service (contrat)</td></tr>
           <tr><td><strong>Notifications</strong> : adresse technique de votre appareil</td><td>Vous prévenir des convocations, compos, stratégies et demandes d’adhésion</td><td>Votre consentement (autorisation de l’appareil)</td></tr>
           <tr><td><strong>Mesure d’audience anonyme</strong> : onglet ouvert, origine du clic (barre du bas, tuile, notification), téléphone ou ordinateur, appli installée ou non, <strong>sans aucun identifiant</strong> ; nombre de personnes actives par jour, semaine et mois</td><td>Savoir quelles parties de l’appli servent, sans savoir qui fait quoi</td><td>Intérêt légitime (mesure d’audience dispensée de consentement selon la CNIL) ; vous pouvez vous y opposer (onglet Cookies)</td></tr>
@@ -7554,10 +7601,10 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     $('#profile-title').textContent = kid ? `Profil ${de(kid.display_name)}${kid.display_name}` : 'Mon profil';
     const [{ data: prof }, { data: priv }] = await Promise.all([
       sb.from('profiles').select('display_name, avatar, positions, jersey_number, strong_foot, height_cm, weight_kg, bio').eq('id', me.id).maybeSingle(),
-      sb.from('profile_private').select('phone, birth_date, emergency_name, emergency_phone').eq('user_id', me.id).maybeSingle()
+      sb.from('profile_private').select('phone, birth_date, emergency_name, emergency_phone, job').eq('user_id', me.id).maybeSingle()
     ]);
     const p = Object.assign({ display_name: '', avatar: null, positions: [], jersey_number: null, strong_foot: null, height_cm: null, weight_kg: null, bio: '' }, prof || {});
-    const v = Object.assign({ phone: '', birth_date: '', emergency_name: '', emergency_phone: '' }, priv || {});
+    const v = Object.assign({ phone: '', birth_date: '', emergency_name: '', emergency_phone: '', job: '' }, priv || {});
     const body = $('#profile-body'); body.replaceChildren();
 
     // Photo
@@ -7625,6 +7672,9 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     const emPhone = input('tel', v.emergency_phone, { maxLength: 30, placeholder: 'Téléphone' });
     const row3 = el('div', 'form-row two'); row3.append(field('Contact d’urgence', emName), field('Son téléphone', emPhone));
     form.appendChild(row3);
+    // Profession : pas pour un jeune géré par son parent
+    const job = input('text', v.job || '', { maxLength: 80, placeholder: 'Ex. infirmier de nuit, artisan, étudiant…' });
+    if (!kid) { form.appendChild(field('Profession', job)); form.appendChild(el('p', 'help', 'Facultatif : aide le staff à tenir compte de tes horaires.')); }
 
     const err = el('p', 'form-error');
     const save = el('button', 'btn primary wide', kid ? 'Enregistrer son profil' : 'Enregistrer mon profil'); save.type = 'submit';
@@ -7645,6 +7695,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
         const x = num2(inp, min, max, label); if (x !== undefined) patch[k] = x;
       });
       const priv2 = { user_id: me.id, phone: phone.value.trim().slice(0, 30) || null, emergency_name: emName.value.trim().slice(0, 60) || null, emergency_phone: emPhone.value.trim().slice(0, 30) || null };
+      if (!kid) priv2.job = job.value.trim().slice(0, 80) || null;
       // Date de naissance : vide = pas renseignée. La date du jour (remplie toute seule sur iPhone) compte comme vide.
       const today = isoDay(new Date());
       if (!birth.value || birth.value === today) priv2.birth_date = null;
@@ -7677,7 +7728,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
   async function viewMember(userId, role) {
     const [{ data: p }, { data: priv }] = await Promise.all([
       sb.from('profiles').select('display_name, avatar, positions, jersey_number, strong_foot, height_cm, weight_kg, bio, guardian_id').eq('id', userId).maybeSingle(),
-      sb.from('profile_private').select('phone, birth_date, emergency_name, emergency_phone').eq('user_id', userId).maybeSingle()
+      sb.from('profile_private').select('phone, birth_date, emergency_name, emergency_phone, job').eq('user_id', userId).maybeSingle()
     ]);
     if (!p) return E.toast('Profil introuvable.');
     const body = $('#member-body'); body.replaceChildren();
@@ -7690,7 +7741,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     if (facts.length) body.appendChild(el('dl', 'member-facts', facts.map(([k, val]) => `<div><dt>${k}</dt><dd>${esc(val)}</dd></div>`).join('')));
     if (priv) {
       const age = priv.birth_date ? Math.floor((Date.now() - new Date(priv.birth_date)) / 31557600000) : null;
-      const rows = [['Téléphone', priv.phone ? `<a class="link" href="tel:${esc(priv.phone.replace(/\s/g, ''))}">${esc(priv.phone)}</a>` : ''], ['Naissance', priv.birth_date ? `${new Date(priv.birth_date).toLocaleDateString('fr-FR')} (${age} ans)` : ''], ['Contact d’urgence', [priv.emergency_name, priv.emergency_phone].filter(Boolean).map(esc).join(' · ')]].filter(x => x[1]);
+      const rows = [['Profession', priv.job ? esc(priv.job) : ''], ['Téléphone', priv.phone ? `<a class="link" href="tel:${esc(priv.phone.replace(/\s/g, ''))}">${esc(priv.phone)}</a>` : ''], ['Naissance', priv.birth_date ? `${new Date(priv.birth_date).toLocaleDateString('fr-FR')} (${age} ans)` : ''], ['Contact d’urgence', [priv.emergency_name, priv.emergency_phone].filter(Boolean).map(esc).join(' · ')]].filter(x => x[1]);
       if (rows.length) body.appendChild(el('dl', 'member-facts private', '<div class="facts-title">Infos privées (staff)</div>' + rows.map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join('')));
     }
     // Jeune de moins de 15 ans : le staff voit qui gère son compte, pour prévenir le parent directement
@@ -8859,11 +8910,21 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     // Une seule barre : onglets à gauche posés sur le trait, actions à droite décollées du trait
     const bar = el('div', 'page-bar');
     const tabs = el('div', 'tabs small');
-    [['next', 'À venir'], ['past', 'Passés']].forEach(([id, l]) => { const b = el('button', 'tab' + (tab === id ? ' active' : '')); b.textContent = l; b.onclick = () => { tab = id; render(root); }; tabs.appendChild(b); });
+    const CL = window.RugbyClub, withClub = !!(team.club_id && CL);
+    if (tab === 'club' && !withClub) tab = 'next';
+    [['next', 'À venir'], ['past', 'Passés']].concat(withClub ? [['club', 'Le club']] : []).forEach(([id, l]) => { const b = el('button', 'tab' + (tab === id ? ' active' : '')); b.textContent = l; b.onclick = () => { tab = id; render(root); }; tabs.appendChild(b); });
     bar.appendChild(tabs);
     const acts = el('div', 'page-actions');
     acts.appendChild(btn('S’abonner', 'outline small', () => openSubscribe()));
     bar.appendChild(acts);
+    if (tab === 'club') {
+      // Programme de tout le club : le bureau ajoute les événements du club (soirée, tournoi, réunion…)
+      if (A.isClubAdmin(team.club_id)) acts.appendChild(btn('+ Événement du club', 'primary small', () => CL.openForm(team.club_id, null, () => render(root))));
+      else acts.replaceChildren();
+      root.appendChild(bar);
+      const box = el('div', 'agenda-list club-program'); root.appendChild(box);
+      return CL.render(box, team);
+    }
     if (staff) {
       if (window.RugbyAgenda.openImport) acts.appendChild(btn('Importer les matchs', 'outline small', () => window.RugbyAgenda.openImport()));
       acts.appendChild(btn('+ Nouvel événement', 'primary small', () => openForm()));
@@ -8874,10 +8935,13 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     const now = new Date();
     let q = sb.from('team_events').select('*').eq('team_id', team.id);
     q = tab === 'next' ? q.gte('starts_at', new Date(now - 3 * 3600e3).toISOString()).order('starts_at').limit(60) : q.lt('starts_at', new Date(now - 3 * 3600e3).toISOString()).order('starts_at', { ascending: false }).limit(40);
-    const { data: evs, error } = await q;
+    const [{ data: teamEvs, error }, clubEvs] = await Promise.all([q, tab === 'next' && withClub ? CL.upcoming(team.club_id).catch(() => []) : Promise.resolve([])]);
     if (my !== seq) return;
+    // Événements du club (soirée, tournoi…) mêlés à ceux de l'équipe, dans les semaines déjà affichées
+    const lastShown = teamEvs && teamEvs.length === 60 ? new Date(teamEvs[59].starts_at) : null;
+    const evs = error ? [] : teamEvs.concat(clubEvs.filter(c => !lastShown || new Date(c.starts_at) <= lastShown)).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
     if (error) { list.replaceChildren(window.RugbyOffline && window.RugbyOffline.isNetwork(error) ? window.RugbyOffline.card(() => render(root)) : el('p', 'library-empty', 'Erreur : ' + esc(error.message))); return; }
-    const [resp, team_] = await Promise.all([responsesFor(evs.map(e => e.id)), members(team.id)]);
+    const [resp, team_] = await Promise.all([responsesFor(evs.filter(e => e.source !== 'club').map(e => e.id)), members(team.id)]);
     if (my !== seq) return;
     list.replaceChildren();
     if (!evs.length) {
@@ -8890,7 +8954,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       }
       list.appendChild(empty); return;
     }
-    watch(evs.map(e => e.id), () => { if (my === seq) render(root, undefined, undefined, true); });
+    watch(evs.filter(e => e.source !== 'club').map(e => e.id), () => { if (my === seq) render(root, undefined, undefined, true); });
     // Partenaires du club : une annonce toutes les 4 lignes, à tour de rôle (pas ceux réservés aux adultes sur une équipe de jeunes)
     const SP = window.RugbySponsors;
     const sponsors = SP && team && team.club_id ? SP.forTeam(await SP.load(team.club_id).catch(() => []), team) : [];
@@ -8900,7 +8964,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     evs.forEach((ev, i) => {
       const w = weekLabel(ev.starts_at);
       if (w !== lastWeek) { list.appendChild(el('h4', 'home-h4 agenda-week', w)); lastWeek = w; }
-      list.appendChild(card(ev, summarize(ev, resp, team_), staff, () => render(root, undefined, undefined, true)));
+      list.appendChild(ev.source === 'club' ? CL.card(ev, () => render(root)) : card(ev, summarize(ev, resp, team_), staff, () => render(root, undefined, undefined, true)));
       // Toutes les 4 lignes ; sur une liste courte (2 à 4 événements), une seule après le 2e ; jamais après le dernier
       const slot = (i + 1) % 4 === 0 ? (i + 1) / 4 - 1 : (evs.length < 5 && i === 1 ? 0 : -1);
       if (sponsors.length && slot >= 0 && i < evs.length - 1) list.appendChild(SP.card(sponsors[(first + slot) % sponsors.length], { cls: 'agenda-sponsor', tag: 'Partenaire' }));
@@ -9336,7 +9400,208 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     if (location.hash === '#/agenda/' + firstId) E.refreshView(); else E.go('agenda', n > 1 ? '' : firstId);
   };
 
-  window.RugbyAgenda = { render, upcoming, answer, remind, openForm, notify, openSubscribe, label, short, time, dayShort };
+  /** Accueil → « Voir le programme du club » : Agenda, onglet Le club. */
+  const showClub = () => { tab = 'club'; E.go('agenda'); };
+  window.RugbyAgenda = { render, upcoming, answer, remind, openForm, notify, openSubscribe, label, short, time, dayShort, showClub };
+})();
+
+</script>
+<script>
+/* Vie du club : programme de tout le club (matchs et entraînements de toutes les équipes + événements du club)
+   et événements du club (soirée, tournoi, réunion…) créés par le bureau. Visible par les membres du club seulement
+   (fonction club_program de la base). Onglet « Le club » de l'Agenda, et carte « Ce week-end au club » sur l'accueil. */
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const E = window.RugbyEditor;
+  const A = window.RugbyAccount;
+  if (!A || !A.isActive()) { window.RugbyClub = { render: () => {}, homeCard: async () => null, upcoming: async () => [], card: () => null, openForm: () => {} }; return; }
+  const sb = A.sb;
+  const track = (name, props) => { if (window.RugbyTrack) window.RugbyTrack.track(name, props); };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const linkify = s => esc(s).replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)»]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https?:\/\/(www\.)?/, '')}</a>`);
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+  const btn = (label, cls, fn) => { const b = el('button', 'btn ' + cls); b.textContent = label; b.onclick = e => { e.stopPropagation(); fn(b); }; return b; };
+
+  const time = d => { d = new Date(d); return `${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`; };
+  const dayLong = d => { const s = new Date(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1); };
+  const dayKey = d => new Date(d).toDateString();
+  const startOfDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+  const toInputDate = d => { d = new Date(d); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const toInputTime = d => { d = new Date(d); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  /** Le week-end du club : du vendredi au dimanche soir ; du lundi au jeudi, celui qui arrive. */
+  function weekend(now) {
+    const d = startOfDay(now || new Date()), day = d.getDay();   // 0 dimanche … 6 samedi
+    const back = day === 0 ? 2 : day === 6 ? 1 : day === 5 ? 0 : -(5 - day);
+    const from = new Date(d); from.setDate(d.getDate() - back);
+    const to = new Date(from); to.setDate(from.getDate() + 3);
+    return { from, to };
+  }
+
+  const CLUB_KIND = { soiree: 'Soirée', tournoi: 'Tournoi', reunion: 'Réunion', autre: 'Club' };
+  const TEAM_KIND = { match: 'Match', training: 'Entraînement', other: 'Rendez-vous' };
+  const title = ev => ev.source === 'club' ? ev.title
+    : ev.kind === 'match' ? `${ev.home === false ? 'À' : 'Contre'} ${ev.opponent || 'adversaire à définir'}`
+    : ev.kind === 'training' ? (ev.title && ev.title !== 'Entraînement' ? ev.title : 'Entraînement') : ev.title;
+  const isClubAdmin = clubId => !!(A.isClubAdmin && A.isClubAdmin(clubId));
+
+  /** Programme du club entre deux dates : [{ source: 'team' | 'club', … }], trié par heure. */
+  async function program(clubId, from, to) {
+    const { data, error } = await sb.rpc('club_program', { p_club: clubId, p_from: from.toISOString(), p_to: to.toISOString() });
+    if (error) throw error;
+    return Array.isArray(data) ? data : [];
+  }
+  /** Événements du club à venir (pour l'agenda de l'équipe). */
+  async function upcoming(clubId, limit) {
+    const { data } = await sb.from('club_events').select('*').eq('club_id', clubId).gte('starts_at', new Date(Date.now() - 3 * 3600e3).toISOString()).order('starts_at').limit(limit || 20);
+    return (data || []).map(e => Object.assign({ source: 'club' }, e));
+  }
+
+  /** Une ligne du programme ; refresh : après une modification par le bureau. */
+  function card(ev, refresh) {
+    const club = ev.source === 'club';
+    const mine = club ? null : A.teams().find(t => t.id === ev.team_id);
+    const c = el('div', 'ev-card club-ev' + (club ? ' is-club' : '') + (ev.cancelled ? ' cancelled' : '') + (mine ? ' is-mine' : ''));
+    const d = new Date(ev.starts_at);
+    c.appendChild(el('div', 'ev-date ' + (club ? 'club' : ev.kind), `<span>${d.toLocaleDateString('fr-FR', { weekday: 'short' })}</span><strong>${d.getDate()}</strong><span>${d.toLocaleDateString('fr-FR', { month: 'short' })}</span>`));
+    const body = el('div', 'ev-body');
+    const tag = club ? `<span class="ev-kind club">${CLUB_KIND[ev.kind] || 'Club'}</span>` : `<span class="ev-kind ${ev.kind}">${TEAM_KIND[ev.kind]}</span><span class="club-team">${esc(ev.team_name || '')}</span>`;
+    const hours = time(ev.starts_at) + (ev.ends_at ? ' – ' + time(ev.ends_at) : '');
+    body.appendChild(el('div', 'ev-meta', `${tag}<span>${hours}</span>${ev.cancelled ? '<span class="ev-cancel">Annulé</span>' : ''}`));
+    body.appendChild(el('div', 'ev-title', esc(title(ev))));
+    if (ev.location) body.appendChild(el('div', 'ev-place', esc(ev.location)));
+    if (club && ev.notes) body.appendChild(el('p', 'ev-notes', linkify(ev.notes)));
+    if (club && ev.club_id && isClubAdmin(ev.club_id)) {
+      const acts = el('div', 'club-ev-actions');
+      acts.appendChild(btn('Modifier', 'outline small', () => openForm(ev.club_id, ev, refresh)));
+      acts.appendChild(btn('Supprimer', 'outline small danger', async () => {
+        if (!await window.RugbyDialog.confirm(`Supprimer « ${ev.title} » ? Il disparaît de l’agenda de tout le club.`, { title: 'Supprimer l’événement', ok: 'Supprimer', danger: true })) return;
+        const { error } = await sb.from('club_events').delete().eq('id', ev.id);
+        if (error) return E.toast(A.errMsg(error));
+        E.toast('Événement supprimé.'); track('club_event_delete'); if (refresh) refresh();
+      }));
+      body.appendChild(acts);
+    }
+    c.appendChild(body);
+    // Un événement de son équipe s'ouvre dans l'agenda de l'équipe (réponse, qui vient) ; ceux des autres équipes se lisent ici
+    if (mine) {
+      c.classList.add('clickable');
+      c.onclick = () => { A.selectTeam(A.teamKey(mine)); E.go('agenda', ev.id); };
+    }
+    return c;
+  }
+
+  function list(root, evs, refresh, empty) {
+    if (!evs.length) { root.appendChild(el('p', 'muted club-empty', empty)); return; }
+    let last = '';
+    evs.forEach(ev => {
+      const k = dayKey(ev.starts_at);
+      if (k !== last) { root.appendChild(el('h4', 'home-h4 agenda-week', dayLong(ev.starts_at))); last = k; }
+      root.appendChild(card(ev, refresh));
+    });
+  }
+
+  /** Onglet « Le club » de l'Agenda : ce week-end, puis les 4 semaines suivantes. */
+  let seq = 0;
+  async function render(root, team) {
+    const my = ++seq;
+    const redraw = () => render(root, team);
+    root.replaceChildren(el('p', 'muted', 'Chargement…'));
+    const w = weekend();
+    const later = new Date(w.to); later.setDate(later.getDate() + 28);
+    let evs;
+    try { evs = await program(team.club_id, startOfDay(new Date()), later); }
+    catch (error) {
+      if (my !== seq) return;
+      root.replaceChildren(window.RugbyOffline && window.RugbyOffline.isNetwork(error) ? window.RugbyOffline.card(redraw) : el('p', 'library-empty', 'Erreur : ' + esc(A.errMsg(error))));
+      return;
+    }
+    if (my !== seq) return;
+    root.replaceChildren();
+    track('club_program');
+    const inWeekend = ev => new Date(ev.starts_at) < w.to && new Date(ev.ends_at || ev.starts_at) >= w.from;
+    const before = evs.filter(ev => !inWeekend(ev) && new Date(ev.starts_at) < w.from);   // du lundi au jeudi
+    const rest = evs.filter(ev => !inWeekend(ev) && new Date(ev.starts_at) >= w.to);
+    const range = `${w.from.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – ${new Date(w.to - 864e5).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
+    if (before.length) { root.appendChild(el('h3', 'club-h3', 'Cette semaine')); list(root, before, redraw, ''); }
+    root.appendChild(el('h3', 'club-h3', `Ce week-end au club <span class="muted">${range}</span>`));
+    list(root, evs.filter(inWeekend), redraw, 'Rien de prévu ce week-end pour l’instant.');
+    root.appendChild(el('h3', 'club-h3', 'Les semaines suivantes'));
+    list(root, rest, redraw, 'Rien d’autre de prévu dans le mois.');
+  }
+
+  /** Accueil : « Ce week-end au club », seulement s'il se passe quelque chose ailleurs que dans son équipe. */
+  async function homeCard(team) {
+    if (!team || !team.club_id) return null;
+    const w = weekend();
+    let evs;
+    try { evs = await program(team.club_id, new Date(Math.max(Date.now() - 3 * 3600e3, w.from)), w.to); } catch (e) { return null; }
+    evs = evs.filter(ev => !ev.cancelled);
+    if (!evs.length || evs.every(ev => ev.team_id === team.id)) return null;
+    const box = el('div', 'home-card club-home');
+    box.appendChild(el('div', 'todo-head', 'Ce week-end au club'));
+    const ul = el('ul', 'club-home-list');
+    evs.slice(0, 6).forEach(ev => {
+      const d = new Date(ev.starts_at);
+      const who = ev.source === 'club' ? `<span class="ev-kind club">${CLUB_KIND[ev.kind] || 'Club'}</span>` : `<span class="club-team">${esc(ev.team_name || '')}</span>`;
+      ul.appendChild(el('li', '', `<span class="club-home-when">${d.toLocaleDateString('fr-FR', { weekday: 'short' })} ${time(d)}</span>${who}<span class="club-home-what">${esc(title(ev))}</span>`));
+    });
+    box.appendChild(ul);
+    const more = btn(evs.length > 6 ? `Voir tout le programme (${evs.length})` : 'Voir le programme du club', 'linkish', () => { if (window.RugbyAgenda && window.RugbyAgenda.showClub) window.RugbyAgenda.showClub(); });
+    box.appendChild(more);
+    return box;
+  }
+
+  /* ---------- Création / modification (bureau) ---------- */
+  let editing = null, after = null;
+  function openForm(clubId, ev, onDone) {
+    if (window.RugbyDemo && window.RugbyDemo.isOn()) return E.toast('Mode démo : rien n’est enregistré.');
+    editing = { clubId, ev: ev || null }; after = onDone || null;
+    $('#club-event-title').textContent = ev ? 'Modifier l’événement du club' : 'Nouvel événement du club';
+    const kind = ev ? ev.kind : 'soiree';
+    document.querySelectorAll('input[name="ce-kind"]').forEach(r => { r.checked = r.value === kind; });
+    const start = ev ? new Date(ev.starts_at) : (() => { const d = weekend().from; d.setDate(d.getDate() + 1); d.setHours(19, 0, 0, 0); return d; })();
+    $('#ce-title').value = ev ? ev.title : '';
+    $('#ce-date').value = toInputDate(start);
+    $('#ce-time').value = toInputTime(start);
+    $('#ce-end').value = ev && ev.ends_at ? toInputTime(ev.ends_at) : '';
+    $('#ce-location').value = ev ? ev.location || '' : '';
+    $('#ce-notes').value = ev ? ev.notes || '' : '';
+    $('#ce-error').textContent = '';
+    E.openModal('modal-club-event');
+  }
+  const form = $('#club-event-form');
+  if (form) form.onsubmit = async e => {
+    e.preventDefault();
+    if (!editing) return;
+    const err = $('#ce-error'), submit = $('#ce-submit');
+    const start = new Date(`${$('#ce-date').value}T${$('#ce-time').value}`);
+    if (isNaN(start)) { err.textContent = 'Indique la date et l’heure.'; return; }
+    let end = null;
+    if ($('#ce-end').value) {
+      end = new Date(`${$('#ce-date').value}T${$('#ce-end').value}`);
+      if (end < start) end.setDate(end.getDate() + 1);   // fin après minuit
+    }
+    const row = {
+      club_id: editing.clubId,
+      kind: (document.querySelector('input[name="ce-kind"]:checked') || {}).value || 'autre',
+      title: $('#ce-title').value.trim(),
+      starts_at: start.toISOString(), ends_at: end ? end.toISOString() : null,
+      location: $('#ce-location').value.trim() || null, notes: $('#ce-notes').value.trim() || null
+    };
+    if (!row.title) { err.textContent = 'Donne un titre à l’événement.'; return; }
+    submit.disabled = true;
+    const { error } = editing.ev ? await sb.from('club_events').update(row).eq('id', editing.ev.id) : await sb.from('club_events').insert(row);
+    submit.disabled = false;
+    if (error) { err.textContent = A.errMsg(error); return; }
+    track(editing.ev ? 'club_event_edit' : 'club_event_new', { kind: row.kind });
+    E.closeModal('modal-club-event');
+    E.toast(editing.ev ? 'Événement modifié.' : 'Événement ajouté à l’agenda du club.');
+    editing = null;
+    if (after) after();
+  };
+
+  window.RugbyClub = { render, homeCard, upcoming, card, openForm, weekend };
 })();
 
 </script>
@@ -11146,6 +11411,11 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     slot.appendChild(todo(d, notifOn, staff));
     kidsNudge(slot, team, my);
     slot.appendChild(tiles(d, staff));
+    // Vie du club : ce qui se passe ce week-end dans les autres équipes et au club, juste sous les tuiles
+    if (team.club_id && !team.notMember && window.RugbyClub) window.RugbyClub.homeCard(team).then(card => {
+      const tilesBox = slot.querySelector('.hub-tiles');
+      if (card && my === seq && tilesBox) tilesBox.after(card);
+    });
     // Page FFR du club (renseignée par le bureau dans Équipe › Club) : lien discret en bas de l'accueil
     const club = team.club_id && (A.clubs() || []).find(c => c.id === team.club_id), ffr = club && club.settings && club.settings.ffr_url;
     if (ffr) { const a = el('a', 'link home-ffr', 'Page du club sur la FFR ↗'); a.href = ffr; a.target = '_blank'; a.rel = 'noopener'; slot.appendChild(a); }

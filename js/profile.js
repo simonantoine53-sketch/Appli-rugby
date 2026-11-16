@@ -37,10 +37,10 @@
     $('#profile-title').textContent = kid ? `Profil ${de(kid.display_name)}${kid.display_name}` : 'Mon profil';
     const [{ data: prof }, { data: priv }] = await Promise.all([
       sb.from('profiles').select('display_name, avatar, positions, jersey_number, strong_foot, height_cm, weight_kg, bio').eq('id', me.id).maybeSingle(),
-      sb.from('profile_private').select('phone, birth_date, emergency_name, emergency_phone').eq('user_id', me.id).maybeSingle()
+      sb.from('profile_private').select('phone, birth_date, emergency_name, emergency_phone, job').eq('user_id', me.id).maybeSingle()
     ]);
     const p = Object.assign({ display_name: '', avatar: null, positions: [], jersey_number: null, strong_foot: null, height_cm: null, weight_kg: null, bio: '' }, prof || {});
-    const v = Object.assign({ phone: '', birth_date: '', emergency_name: '', emergency_phone: '' }, priv || {});
+    const v = Object.assign({ phone: '', birth_date: '', emergency_name: '', emergency_phone: '', job: '' }, priv || {});
     const body = $('#profile-body'); body.replaceChildren();
 
     // Photo
@@ -108,6 +108,9 @@
     const emPhone = input('tel', v.emergency_phone, { maxLength: 30, placeholder: 'Téléphone' });
     const row3 = el('div', 'form-row two'); row3.append(field('Contact d’urgence', emName), field('Son téléphone', emPhone));
     form.appendChild(row3);
+    // Profession : pas pour un jeune géré par son parent
+    const job = input('text', v.job || '', { maxLength: 80, placeholder: 'Ex. infirmier de nuit, artisan, étudiant…' });
+    if (!kid) { form.appendChild(field('Profession', job)); form.appendChild(el('p', 'help', 'Facultatif : aide le staff à tenir compte de tes horaires.')); }
 
     const err = el('p', 'form-error');
     const save = el('button', 'btn primary wide', kid ? 'Enregistrer son profil' : 'Enregistrer mon profil'); save.type = 'submit';
@@ -128,6 +131,7 @@
         const x = num2(inp, min, max, label); if (x !== undefined) patch[k] = x;
       });
       const priv2 = { user_id: me.id, phone: phone.value.trim().slice(0, 30) || null, emergency_name: emName.value.trim().slice(0, 60) || null, emergency_phone: emPhone.value.trim().slice(0, 30) || null };
+      if (!kid) priv2.job = job.value.trim().slice(0, 80) || null;
       // Date de naissance : vide = pas renseignée. La date du jour (remplie toute seule sur iPhone) compte comme vide.
       const today = isoDay(new Date());
       if (!birth.value || birth.value === today) priv2.birth_date = null;
@@ -160,7 +164,7 @@
   async function viewMember(userId, role) {
     const [{ data: p }, { data: priv }] = await Promise.all([
       sb.from('profiles').select('display_name, avatar, positions, jersey_number, strong_foot, height_cm, weight_kg, bio, guardian_id').eq('id', userId).maybeSingle(),
-      sb.from('profile_private').select('phone, birth_date, emergency_name, emergency_phone').eq('user_id', userId).maybeSingle()
+      sb.from('profile_private').select('phone, birth_date, emergency_name, emergency_phone, job').eq('user_id', userId).maybeSingle()
     ]);
     if (!p) return E.toast('Profil introuvable.');
     const body = $('#member-body'); body.replaceChildren();
@@ -173,7 +177,7 @@
     if (facts.length) body.appendChild(el('dl', 'member-facts', facts.map(([k, val]) => `<div><dt>${k}</dt><dd>${esc(val)}</dd></div>`).join('')));
     if (priv) {
       const age = priv.birth_date ? Math.floor((Date.now() - new Date(priv.birth_date)) / 31557600000) : null;
-      const rows = [['Téléphone', priv.phone ? `<a class="link" href="tel:${esc(priv.phone.replace(/\s/g, ''))}">${esc(priv.phone)}</a>` : ''], ['Naissance', priv.birth_date ? `${new Date(priv.birth_date).toLocaleDateString('fr-FR')} (${age} ans)` : ''], ['Contact d’urgence', [priv.emergency_name, priv.emergency_phone].filter(Boolean).map(esc).join(' · ')]].filter(x => x[1]);
+      const rows = [['Profession', priv.job ? esc(priv.job) : ''], ['Téléphone', priv.phone ? `<a class="link" href="tel:${esc(priv.phone.replace(/\s/g, ''))}">${esc(priv.phone)}</a>` : ''], ['Naissance', priv.birth_date ? `${new Date(priv.birth_date).toLocaleDateString('fr-FR')} (${age} ans)` : ''], ['Contact d’urgence', [priv.emergency_name, priv.emergency_phone].filter(Boolean).map(esc).join(' · ')]].filter(x => x[1]);
       if (rows.length) body.appendChild(el('dl', 'member-facts private', '<div class="facts-title">Infos privées (staff)</div>' + rows.map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join('')));
     }
     // Jeune de moins de 15 ans : le staff voit qui gère son compte, pour prévenir le parent directement
