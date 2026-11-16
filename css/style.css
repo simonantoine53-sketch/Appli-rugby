@@ -1747,3 +1747,22 @@ img, svg { -webkit-user-drag: none; }
   .hub-account { min-width: 42px; height: 42px; }
   .hub-account .avatar-dot { width: 40px; height: 40px; }
 }
+
+/* ---------- Vie du club : programme du club et événements du club (js/club.js) ---------- */
+.club-h3 { margin: 14px 0 2px; font-size: 18px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.club-h3 .muted { font-size: 14px; font-weight: 600; }
+.club-program > .club-h3:first-child { margin-top: 4px; }
+.club-empty { margin: 4px 0 6px; }
+.ev-card.club-ev:not(.is-mine):not(.is-club) { cursor: default; }
+.ev-card.club-ev.clickable { cursor: pointer; }
+.ev-card.is-club { border-left: 4px solid var(--accent); }
+.ev-date.club { background: var(--neutral-soft); color: var(--neutral-ink); }
+.ev-kind.club { background: var(--neutral-soft); color: var(--neutral-ink); }
+.club-team { font-weight: 700; color: var(--text); }
+.club-ev-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.club-home { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.club-home-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.club-home-list li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 15px; }
+.club-home-when { font-weight: 700; min-width: 74px; text-transform: capitalize; color: var(--muted); font-size: 14px; }
+.club-home-what { min-width: 0; overflow-wrap: anywhere; }
+.club-home .linkish { align-self: flex-start; }

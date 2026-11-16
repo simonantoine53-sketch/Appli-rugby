@@ -277,6 +277,11 @@
     slot.appendChild(todo(d, notifOn, staff));
     kidsNudge(slot, team, my);
     slot.appendChild(tiles(d, staff));
+    // Vie du club : ce qui se passe ce week-end dans les autres équipes et au club, juste sous les tuiles
+    if (team.club_id && !team.notMember && window.RugbyClub) window.RugbyClub.homeCard(team).then(card => {
+      const tilesBox = slot.querySelector('.hub-tiles');
+      if (card && my === seq && tilesBox) tilesBox.after(card);
+    });
     // Page FFR du club (renseignée par le bureau dans Équipe › Club) : lien discret en bas de l'accueil
     const club = team.club_id && (A.clubs() || []).find(c => c.id === team.club_id), ffr = club && club.settings && club.settings.ffr_url;
     if (ffr) { const a = el('a', 'link home-ffr', 'Page du club sur la FFR ↗'); a.href = ffr; a.target = '_blank'; a.rel = 'noopener'; slot.appendChild(a); }

@@ -185,11 +185,21 @@
     // Une seule barre : onglets à gauche posés sur le trait, actions à droite décollées du trait
     const bar = el('div', 'page-bar');
     const tabs = el('div', 'tabs small');
-    [['next', 'À venir'], ['past', 'Passés']].forEach(([id, l]) => { const b = el('button', 'tab' + (tab === id ? ' active' : '')); b.textContent = l; b.onclick = () => { tab = id; render(root); }; tabs.appendChild(b); });
+    const CL = window.RugbyClub, withClub = !!(team.club_id && CL);
+    if (tab === 'club' && !withClub) tab = 'next';
+    [['next', 'À venir'], ['past', 'Passés']].concat(withClub ? [['club', 'Le club']] : []).forEach(([id, l]) => { const b = el('button', 'tab' + (tab === id ? ' active' : '')); b.textContent = l; b.onclick = () => { tab = id; render(root); }; tabs.appendChild(b); });
     bar.appendChild(tabs);
     const acts = el('div', 'page-actions');
     acts.appendChild(btn('S’abonner', 'outline small', () => openSubscribe()));
     bar.appendChild(acts);
+    if (tab === 'club') {
+      // Programme de tout le club : le bureau ajoute les événements du club (soirée, tournoi, réunion…)
+      if (A.isClubAdmin(team.club_id)) acts.appendChild(btn('+ Événement du club', 'primary small', () => CL.openForm(team.club_id, null, () => render(root))));
+      else acts.replaceChildren();
+      root.appendChild(bar);
+      const box = el('div', 'agenda-list club-program'); root.appendChild(box);
+      return CL.render(box, team);
+    }
     if (staff) {
       if (window.RugbyAgenda.openImport) acts.appendChild(btn('Importer les matchs', 'outline small', () => window.RugbyAgenda.openImport()));
       acts.appendChild(btn('+ Nouvel événement', 'primary small', () => openForm()));
@@ -200,10 +210,13 @@
     const now = new Date();
     let q = sb.from('team_events').select('*').eq('team_id', team.id);
     q = tab === 'next' ? q.gte('starts_at', new Date(now - 3 * 3600e3).toISOString()).order('starts_at').limit(60) : q.lt('starts_at', new Date(now - 3 * 3600e3).toISOString()).order('starts_at', { ascending: false }).limit(40);
-    const { data: evs, error } = await q;
+    const [{ data: teamEvs, error }, clubEvs] = await Promise.all([q, tab === 'next' && withClub ? CL.upcoming(team.club_id).catch(() => []) : Promise.resolve([])]);
     if (my !== seq) return;
+    // Événements du club (soirée, tournoi…) mêlés à ceux de l'équipe, dans les semaines déjà affichées
+    const lastShown = teamEvs && teamEvs.length === 60 ? new Date(teamEvs[59].starts_at) : null;
+    const evs = error ? [] : teamEvs.concat(clubEvs.filter(c => !lastShown || new Date(c.starts_at) <= lastShown)).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
     if (error) { list.replaceChildren(window.RugbyOffline && window.RugbyOffline.isNetwork(error) ? window.RugbyOffline.card(() => render(root)) : el('p', 'library-empty', 'Erreur : ' + esc(error.message))); return; }
-    const [resp, team_] = await Promise.all([responsesFor(evs.map(e => e.id)), members(team.id)]);
+    const [resp, team_] = await Promise.all([responsesFor(evs.filter(e => e.source !== 'club').map(e => e.id)), members(team.id)]);
     if (my !== seq) return;
     list.replaceChildren();
     if (!evs.length) {
@@ -216,7 +229,7 @@
       }
       list.appendChild(empty); return;
     }
-    watch(evs.map(e => e.id), () => { if (my === seq) render(root, undefined, undefined, true); });
+    watch(evs.filter(e => e.source !== 'club').map(e => e.id), () => { if (my === seq) render(root, undefined, undefined, true); });
     // Partenaires du club : une annonce toutes les 4 lignes, à tour de rôle (pas ceux réservés aux adultes sur une équipe de jeunes)
     const SP = window.RugbySponsors;
     const sponsors = SP && team && team.club_id ? SP.forTeam(await SP.load(team.club_id).catch(() => []), team) : [];
@@ -226,7 +239,7 @@
     evs.forEach((ev, i) => {
       const w = weekLabel(ev.starts_at);
       if (w !== lastWeek) { list.appendChild(el('h4', 'home-h4 agenda-week', w)); lastWeek = w; }
-      list.appendChild(card(ev, summarize(ev, resp, team_), staff, () => render(root, undefined, undefined, true)));
+      list.appendChild(ev.source === 'club' ? CL.card(ev, () => render(root)) : card(ev, summarize(ev, resp, team_), staff, () => render(root, undefined, undefined, true)));
       // Toutes les 4 lignes ; sur une liste courte (2 à 4 événements), une seule après le 2e ; jamais après le dernier
       const slot = (i + 1) % 4 === 0 ? (i + 1) / 4 - 1 : (evs.length < 5 && i === 1 ? 0 : -1);
       if (sponsors.length && slot >= 0 && i < evs.length - 1) list.appendChild(SP.card(sponsors[(first + slot) % sponsors.length], { cls: 'agenda-sponsor', tag: 'Partenaire' }));
@@ -662,5 +675,7 @@
     if (location.hash === '#/agenda/' + firstId) E.refreshView(); else E.go('agenda', n > 1 ? '' : firstId);
   };
 
-  window.RugbyAgenda = { render, upcoming, answer, remind, openForm, notify, openSubscribe, label, short, time, dayShort };
+  /** Accueil → « Voir le programme du club » : Agenda, onglet Le club. */
+  const showClub = () => { tab = 'club'; E.go('agenda'); };
+  window.RugbyAgenda = { render, upcoming, answer, remind, openForm, notify, openSubscribe, label, short, time, dayShort, showClub };
 })();

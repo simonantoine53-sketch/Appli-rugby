@@ -74,7 +74,7 @@
   })();
 </script>
 <!-- Feuille de style après l'écran de démarrage : il s'affiche sans l'attendre (réseau lent) -->
-<link rel="stylesheet" href="css/style.css?v=202610301018">
+<link rel="stylesheet" href="css/style.css?v=202611161156">
 
 <div id="announce-bar" class="announce-bar hidden"></div>
 
@@ -635,6 +635,34 @@
   </div>
 </div>
 
+<!-- Événement du club (bureau) : soirée, tournoi, réunion… visible par tout le club -->
+<div id="modal-club-event" class="modal hidden">
+  <div class="modal-box auth-box">
+    <div class="modal-head">
+      <strong id="club-event-title">Événement du club</strong>
+      <button class="btn-close" data-close="modal-club-event" title="Fermer">✕</button>
+    </div>
+    <form id="club-event-form" class="form event-form">
+      <div class="seg-row" role="radiogroup" aria-label="Type d’événement du club">
+        <label><input type="radio" name="ce-kind" value="soiree" checked><span>Soirée</span></label>
+        <label><input type="radio" name="ce-kind" value="tournoi"><span>Tournoi</span></label>
+        <label><input type="radio" name="ce-kind" value="reunion"><span>Réunion</span></label>
+        <label><input type="radio" name="ce-kind" value="autre"><span>Autre</span></label>
+      </div>
+      <label>Titre<input id="ce-title" type="text" maxlength="80" required placeholder="Ex. Soirée du club, tournoi des jeunes"></label>
+      <div class="form-row">
+        <label>Date<input id="ce-date" type="date" required></label>
+        <label>Début<input id="ce-time" type="time" required></label>
+        <label>Fin<input id="ce-end" type="time" title="Heure de fin (facultatif)"></label>
+      </div>
+      <label>Lieu<input id="ce-location" type="text" maxlength="200" placeholder="Ex. Club-house"></label>
+      <label>Infos pour le club<textarea id="ce-notes" class="admin-textarea" rows="3" maxlength="2000" placeholder="Programme, tarif, inscription… (facultatif)"></textarea></label>
+      <p id="ce-error" class="form-error" role="alert"></p>
+      <button id="ce-submit" class="btn primary wide" type="submit">Enregistrer</button>
+    </form>
+  </div>
+</div>
+
 <!-- Import du calendrier des matchs (.ics) -->
 <div id="modal-calendar" class="modal hidden">
   <div class="modal-box auth-box">
@@ -764,32 +792,33 @@
 <input type="file" id="file-import" accept="application/json" hidden>
 <datalist id="player-names"></datalist>
 
-<script src="js/update.js?v=202610301018"></script>
-<script src="js/legal.js?v=202610301018"></script>
-<script src="js/consent.js?v=202610301018"></script>
-<script src="js/selects.js?v=202610301018"></script>
-<script src="js/dialog.js?v=202610301018"></script>
-<script src="js/icons.js?v=202610301018"></script>
-<script src="js/field.js?v=202610301018"></script>
-<script src="js/formations.js?v=202610301018"></script>
-<script src="js/objects.js?v=202610301018"></script>
-<script src="js/export.js?v=202610301018"></script>
-<script src="vendor/supabase.min.js?v=202610301018"></script>
-<script src="js/config.js?v=202610301018"></script>
-<script src="js/offline.js?v=202610301018"></script>
-<script src="js/demo.js?v=202610301018"></script>
-<script src="js/editor.js?v=202610301018"></script>
-<script src="js/account.js?v=202610301018"></script>
-<script src="js/push.js?v=202610301018"></script>
-<script src="js/profile.js?v=202610301018"></script>
-<script src="js/compte.js?v=202610301018"></script>
-<script src="js/admin.js?v=202610301018"></script>
-<script src="js/agenda.js?v=202610301018"></script>
-<script src="js/stats.js?v=202610301018"></script>
-<script src="js/sponsors.js?v=202610301018"></script>
-<script src="js/calimport.js?v=202610301018"></script>
-<script src="js/sheets.js?v=202610301018"></script>
-<script src="js/tour.js?v=202610301018"></script>
-<script src="js/hub.js?v=202610301018"></script>
+<script src="js/update.js?v=202611161156"></script>
+<script src="js/legal.js?v=202611161156"></script>
+<script src="js/consent.js?v=202611161156"></script>
+<script src="js/selects.js?v=202611161156"></script>
+<script src="js/dialog.js?v=202611161156"></script>
+<script src="js/icons.js?v=202611161156"></script>
+<script src="js/field.js?v=202611161156"></script>
+<script src="js/formations.js?v=202611161156"></script>
+<script src="js/objects.js?v=202611161156"></script>
+<script src="js/export.js?v=202611161156"></script>
+<script src="vendor/supabase.min.js?v=202611161156"></script>
+<script src="js/config.js?v=202611161156"></script>
+<script src="js/offline.js?v=202611161156"></script>
+<script src="js/demo.js?v=202611161156"></script>
+<script src="js/editor.js?v=202611161156"></script>
+<script src="js/account.js?v=202611161156"></script>
+<script src="js/push.js?v=202611161156"></script>
+<script src="js/profile.js?v=202611161156"></script>
+<script src="js/compte.js?v=202611161156"></script>
+<script src="js/admin.js?v=202611161156"></script>
+<script src="js/agenda.js?v=202611161156"></script>
+<script src="js/club.js?v=202611161156"></script>
+<script src="js/stats.js?v=202611161156"></script>
+<script src="js/sponsors.js?v=202611161156"></script>
+<script src="js/calimport.js?v=202611161156"></script>
+<script src="js/sheets.js?v=202611161156"></script>
+<script src="js/tour.js?v=202611161156"></script>
+<script src="js/hub.js?v=202611161156"></script>
 </body>
 </html>
