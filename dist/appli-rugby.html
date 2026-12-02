@@ -4203,7 +4203,23 @@ img, svg { -webkit-user-drag: none; }
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary'; b.textContent = 'Réessayer';
     b.onclick = () => (retry ? retry() : location.reload());
     box.appendChild(b);
-    if (retry) window.addEventListener('online', function again() { window.removeEventListener('online', again); if (box.isConnected) retry(); });
+    if (retry) {
+      // Au retour du réseau, la connexion n'est souvent pas encore prête : on réessaie tant que l'écran est affiché,
+      // de plus en plus espacé (2 s, 4 s, 8 s… jusqu'à 30 s). La page rechargée remplace cet écran, ce qui arrête les essais.
+      let wait = 2000, timer = null;
+      const tick = () => {
+        timer = null;
+        if (!box.isConnected) return;
+        if (navigator.onLine) retry();
+        wait = Math.min(wait * 2, 30000);
+        if (box.isConnected) timer = setTimeout(tick, wait);
+      };
+      window.addEventListener('online', function again() {
+        if (!box.isConnected) { window.removeEventListener('online', again); return; }
+        clearTimeout(timer); wait = 2000; timer = setTimeout(tick, 600);
+      });
+      if (navigator.onLine) timer = setTimeout(tick, wait);
+    }
     return box;
   }
   window.RugbyOffline = { queueAnswer, pending, flush, clearData, isNetwork, card };
@@ -7631,15 +7647,15 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     const name = input('text', p.display_name, { maxLength: 40, required: true, autocomplete: 'name' });
     form.appendChild(field('Nom affiché (prénom et nom)', name));
 
-    // Postes : choix multiple, 4 au plus
+    // Postes : choix multiple, 2 au plus
     const posBox = el('div', 'profile-field');
-    posBox.appendChild(el('span', 'profile-label', kid ? 'Ses postes (4 au plus)' : 'Tes postes (4 au plus)'));
+    posBox.appendChild(el('span', 'profile-label', kid ? 'Ses postes (2 au plus)' : 'Tes postes (2 au plus)'));
     const chips = el('div', 'day-chips poste-chips');
-    let positions = (p.positions || []).slice();
+    let positions = (p.positions || []).slice(0, 2);   // 2 postes au plus (les profils plus anciens en avaient jusqu'à 4)
     POSTES.forEach(po => {
       const l = el('label'); const c = el('input'); c.type = 'checkbox'; c.checked = positions.includes(po);
       c.onchange = () => {
-        if (c.checked && positions.length >= 4) { c.checked = false; E.toast('4 postes au maximum.'); return; }
+        if (c.checked && positions.length >= 2) { c.checked = false; E.toast('2 postes au maximum : décoche-en un d’abord.'); return; }
         positions = c.checked ? positions.concat(po) : positions.filter(x => x !== po);
       };
       l.append(c, el('span', '', esc(po))); chips.appendChild(l);
@@ -7671,13 +7687,13 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     birthBox.appendChild(clearBirth);
     const row2 = el('div', 'form-row two'); row2.append(field('Téléphone', phone), field('Date de naissance', birthBox));
     form.appendChild(row2);
+    // Profession, sous la date de naissance : pas pour un jeune géré par son parent
+    const job = input('text', v.job || '', { maxLength: 80, placeholder: 'Ex. infirmier de nuit, artisan, étudiant…' });
+    if (!kid) { form.appendChild(field('Profession', job)); form.appendChild(el('p', 'help', 'Facultatif : aide le staff à tenir compte de tes horaires.')); }
     const emName = input('text', v.emergency_name, { maxLength: 60, placeholder: 'Nom' });
     const emPhone = input('tel', v.emergency_phone, { maxLength: 30, placeholder: 'Téléphone' });
     const row3 = el('div', 'form-row two'); row3.append(field('Contact d’urgence', emName), field('Son téléphone', emPhone));
     form.appendChild(row3);
-    // Profession : pas pour un jeune géré par son parent
-    const job = input('text', v.job || '', { maxLength: 80, placeholder: 'Ex. infirmier de nuit, artisan, étudiant…' });
-    if (!kid) { form.appendChild(field('Profession', job)); form.appendChild(el('p', 'help', 'Facultatif : aide le staff à tenir compte de tes horaires.')); }
 
     const err = el('p', 'form-error');
     const save = el('button', 'btn primary wide', kid ? 'Enregistrer son profil' : 'Enregistrer mon profil'); save.type = 'submit';
@@ -7693,7 +7709,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
         if (x >= min && x <= max) return x;
         skipped.push(`${label} (entre ${min} et ${max})`); return undefined;
       };
-      const patch = { display_name: name.value.trim().slice(0, 60) || p.display_name, avatar: photo || null, positions: positions.slice(0, 4), strong_foot: foot.value || null, bio: bio.value.trim().slice(0, 200) || null };
+      const patch = { display_name: name.value.trim().slice(0, 60) || p.display_name, avatar: photo || null, positions: positions.slice(0, 2), strong_foot: foot.value || null, bio: bio.value.trim().slice(0, 200) || null };
       [['jersey_number', num, 1, 99, 'numéro'], ['height_cm', height, 100, 230, 'taille'], ['weight_kg', weight, 30, 200, 'poids']].forEach(([k, inp, min, max, label]) => {
         const x = num2(inp, min, max, label); if (x !== undefined) patch[k] = x;
       });

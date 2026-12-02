@@ -80,7 +80,23 @@
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary'; b.textContent = 'Réessayer';
     b.onclick = () => (retry ? retry() : location.reload());
     box.appendChild(b);
-    if (retry) window.addEventListener('online', function again() { window.removeEventListener('online', again); if (box.isConnected) retry(); });
+    if (retry) {
+      // Au retour du réseau, la connexion n'est souvent pas encore prête : on réessaie tant que l'écran est affiché,
+      // de plus en plus espacé (2 s, 4 s, 8 s… jusqu'à 30 s). La page rechargée remplace cet écran, ce qui arrête les essais.
+      let wait = 2000, timer = null;
+      const tick = () => {
+        timer = null;
+        if (!box.isConnected) return;
+        if (navigator.onLine) retry();
+        wait = Math.min(wait * 2, 30000);
+        if (box.isConnected) timer = setTimeout(tick, wait);
+      };
+      window.addEventListener('online', function again() {
+        if (!box.isConnected) { window.removeEventListener('online', again); return; }
+        clearTimeout(timer); wait = 2000; timer = setTimeout(tick, 600);
+      });
+      if (navigator.onLine) timer = setTimeout(tick, wait);
+    }
     return box;
   }
   window.RugbyOffline = { queueAnswer, pending, flush, clearData, isNetwork, card };
