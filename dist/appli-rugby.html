@@ -293,7 +293,7 @@ button { font: inherit; cursor: pointer; }
 .filter-bar { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
 .filter-bar input[type=search] { font: inherit; font-size: 15px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; width: 100%; background: var(--panel); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip { border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+.chip { border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
 .chip.on { background: var(--primary-fill); color: var(--on-color); border-color: var(--primary); }
 .vis-badge.cat { background: var(--tag-soft); color: var(--tag-ink); }
 
@@ -1854,7 +1854,14 @@ img, svg { -webkit-user-drag: none; }
 /* ---------- Stats de match (js/matchstats.js) ---------- */
 .mstats-box { max-width: 1100px; width: 100%; }
 .mstats-box .modal-head { gap: 10px; }
-.mstats-box #mstats-state { margin-left: auto; }
+.mstats-box .modal-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* État de l'enregistrement : une pastille de taille fixe (rond qui tourne, coche, alerte) : l'en-tête ne bouge plus */
+.mstats-state { margin-left: auto; flex: 0 0 22px; width: 22px; height: 22px; display: grid; place-items: center; }
+.mstats-state.saving::before { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid var(--border); border-top-color: var(--primary); animation: mstats-spin .8s linear infinite; }
+.mstats-state.saved::before { content: '✓'; color: var(--on-color); background: var(--primary-fill); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+.mstats-state.error::before { content: '!'; color: var(--on-color); background: var(--danger); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+@keyframes mstats-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mstats-state.saving::before { animation-duration: 2.4s; } }
 .mstats-body { display: flex; flex-direction: column; gap: 12px; }
 .mstats-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .mstats-summary div { background: var(--subtle); border-radius: 10px; padding: 8px 4px; text-align: center; display: flex; flex-direction: column; }
@@ -1863,11 +1870,22 @@ img, svg { -webkit-user-drag: none; }
 .mstats-help { margin: 0; }
 .mstats-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .mstats-actions .chip.on { background: var(--primary); border-color: var(--primary); color: var(--on-color); }
-.mstats-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.mstats-player { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.mstats-player:active { background: var(--primary-soft); }
-.mstats-pname { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; line-height: 1.2; }
-.mstats-count { font-weight: 800; font-size: 18px; color: var(--primary); min-width: 22px; text-align: right; }
+.mstats-last { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--primary-soft); color: var(--primary-ink); font-size: 14px; min-height: 48px; }
+.mstats-last span { flex: 1; min-width: 0; }
+.mstats-last.empty { background: var(--subtle); color: var(--muted); }
+.mstats-step { margin: 4px 0 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.mstats-step > span { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--primary-fill); color: var(--on-color); font-size: 13px; }
+.mstats-step small { font-weight: 600; }
+.mstats-groups { display: flex; flex-direction: column; gap: 6px; }
+.mstats-group { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 6px; }
+.mstats-group-title { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.mstats-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.mstats-player { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; padding: 6px 4px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+.mstats-player:active, .mstats-player.flash { background: var(--primary-soft); border-color: var(--primary); }
+.mstats-big { font-size: 20px; font-weight: 800; line-height: 1; }
+.mstats-pname { font-size: 12px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mstats-count { position: absolute; top: 4px; right: 4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--primary-fill); color: var(--on-color); font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+.mstats-minus { opacity: .8; }
 .mstats-num { display: inline-grid; place-items: center; min-width: 26px; height: 26px; border-radius: 8px; background: var(--subtle); font-weight: 800; font-size: 13px; margin-right: 6px; }
 .mstats-undo { align-self: flex-start; }
 .mstats-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 10px; }
@@ -1892,10 +1910,10 @@ img, svg { -webkit-user-drag: none; }
 @media (max-width: 600px) {
   .mstats-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mstats-summary div:nth-child(n+4) { display: none; }
-  .mstats-players { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mstats-players { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .mstats-actions { gap: 5px; }
-  .mstats-actions .chip { padding: 5px 9px; font-size: 14px; }
-  .mstats-player { min-height: 50px; }
+  .mstats-actions .chip { padding: 6px 10px; font-size: 14px; }
+  .mstats-group { grid-template-columns: 1fr; gap: 3px; }
 }
 
 </style>
@@ -2464,7 +2482,7 @@ img, svg { -webkit-user-drag: none; }
   <div class="modal-box auth-box mstats-box">
     <div class="modal-head">
       <strong id="mstats-title">Stats du match</strong>
-      <span id="mstats-state" class="muted small" role="status"></span>
+      <span id="mstats-state" class="mstats-state" role="status"></span>
       <button class="btn-close" data-close="modal-match-stats" title="Fermer">✕</button>
     </div>
     <div id="mstats-body" class="team-body mstats-body"></div>
@@ -9628,6 +9646,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     cur = { ev, staff, data: null, mode: staff ? 'live' : 'table', action: 'tk_ok', undo: [], timer: null };
     $('#mstats-title').textContent = `Stats · ${ev.home === false ? 'À' : 'Contre'} ${ev.opponent || 'adversaire'}`;
     const body = $('#mstats-body'); body.replaceChildren(el('p', 'muted', 'Chargement…'));
+    const st = $('#mstats-state'); st.className = 'mstats-state'; st.removeAttribute('title'); st.removeAttribute('aria-label');
     E.openModal('modal-match-stats');
     track('match_stats_open', { staff });
     const { data: row, error } = await sb.from('match_stats').select('data').eq('event_id', ev.id).maybeSingle();
@@ -9638,16 +9657,24 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     draw();
   }
 
+  /** Pastille d'état dans l'en-tête : rond qui tourne, coche verte, ou alerte (le détail au survol et pour les lecteurs d'écran). */
+  function setState(state, detail) {
+    const s = $('#mstats-state');
+    s.className = 'mstats-state ' + state;
+    const label = state === 'saving' ? 'Enregistrement…' : state === 'saved' ? 'Enregistré' : detail || 'Non enregistré';
+    s.title = label; s.setAttribute('aria-label', label);
+  }
   function save() {
     if (!cur || !cur.staff) return;
     clearTimeout(cur.timer);
     const c = cur;
-    $('#mstats-state').textContent = 'Enregistrement…';
+    setState('saving');
     c.timer = setTimeout(async () => {
-      if (window.RugbyDemo && window.RugbyDemo.isOn()) { $('#mstats-state').textContent = 'Mode démo : rien n’est enregistré'; return; }
+      if (window.RugbyDemo && window.RugbyDemo.isOn()) { setState('error', 'Mode démo : rien n’est enregistré'); return; }
       const { error } = await sb.from('match_stats').upsert({ event_id: c.ev.id, team_id: c.ev.team_id, data: c.data });
       if (c !== cur) return;
-      $('#mstats-state').textContent = error ? 'Non enregistré : ' + A.errMsg(error) : 'Enregistré';
+      setState(error ? 'error' : 'saved', error ? 'Non enregistré : ' + A.errMsg(error) : '');
+      if (error) E.toast('Stats non enregistrées : ' + A.errMsg(error));
       if (!error) c.exists = true;
     }, 700);
   }
@@ -9684,39 +9711,66 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     ].map(([l, v]) => `<div><strong>${v}</strong><span>${l}</span></div>`).join(''));
   }
 
+  // Actions de la saisie en direct, rangées par famille
+  const GROUPS = [
+    ['Défense', ['tk_ok', 'tk_ko', 'tk_help']],
+    ['Ballon', ['lost', 'rec', 'breaks']],
+    ['Points', ['tries', 'conv', 'pen', 'drop']],
+    ['Discipline', ['fouls', 'yellow', 'red']]
+  ];
+  const statLabel = k => (STATS.find(s => s[0] === k) || [])[2] || k;
+  const firstName = name => { const w = String(name || '').trim().split(/\s+/); return w[0] + (w[1] ? ' ' + w[1].charAt(0) + '.' : ''); };
+  const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('');
+
   function drawLive(body) {
     const d = cur.data;
-    body.appendChild(el('p', 'help mstats-help', 'Choisis l’action, puis touche le joueur : +1. Les points et la touche / mêlée sont dans l’onglet Équipe.'));
-    const chips = el('div', 'mstats-actions');
-    LIVE.forEach(([k, , label]) => {
-      const b = el('button', 'chip' + (cur.action === k ? ' on' : '')); b.type = 'button'; b.textContent = label;
-      b.setAttribute('aria-pressed', String(cur.action === k));
-      b.onclick = () => { cur.action = k; draw(); };
-      chips.appendChild(b);
+    // Dernière action, avec « Annuler » juste à côté
+    const last = cur.undo[cur.undo.length - 1];
+    const lastP = last && d.players.find(x => x.key === last.key);
+    const bar = el('div', 'mstats-last' + (last ? '' : ' empty'));
+    bar.appendChild(el('span', '', last && lastP ? `Dernière action : <strong>${esc(statLabel(last.stat))}</strong> · ${esc(firstName(lastP.name))} (${lastP[last.stat]})` : 'Choisis une action, puis touche le joueur : +1.'));
+    if (last) bar.appendChild(btn('Annuler', 'outline small', () => {
+      const u = cur.undo.pop(); if (!u) return;
+      const p = d.players.find(x => x.key === u.key); if (p && p[u.stat] > 0) p[u.stat]--;
+      save(); draw();
+    }));
+    body.appendChild(bar);
+
+    body.appendChild(el('h4', 'mstats-step', '<span>1</span> L’action'));
+    const groups = el('div', 'mstats-groups');
+    GROUPS.forEach(([title, keys]) => {
+      const g = el('div', 'mstats-group');
+      g.appendChild(el('span', 'mstats-group-title', title));
+      const row = el('div', 'mstats-actions');
+      keys.forEach(k => {
+        const b = el('button', 'chip' + (cur.action === k ? ' on' : '')); b.type = 'button'; b.textContent = statLabel(k);
+        b.setAttribute('aria-pressed', String(cur.action === k));
+        b.onclick = () => { cur.action = k; draw(); };
+        row.appendChild(b);
+      });
+      g.appendChild(row);
+      groups.appendChild(g);
     });
-    body.appendChild(chips);
+    body.appendChild(groups);
+
+    body.appendChild(el('h4', 'mstats-step', `<span>2</span> Le joueur <small class="muted">+1 ${esc(statLabel(cur.action).toLowerCase())}</small>`));
     const grid = el('div', 'mstats-players');
-    d.players.forEach(p => {
+    d.players.slice().sort((a, b) => (a.num || 99) - (b.num || 99)).forEach(p => {
       const b = el('button', 'mstats-player'); b.type = 'button';
-      b.innerHTML = `${p.num ? `<span class="mstats-num">${p.num}</span>` : ''}<span class="mstats-pname">${esc(p.name)}</span><span class="mstats-count">${p[cur.action] || 0}</span>`;
+      const n = p[cur.action] || 0;
+      b.innerHTML = `<span class="mstats-big">${p.num || esc(initials(p.name))}</span><span class="mstats-pname">${esc(firstName(p.name))}</span>${n ? `<span class="mstats-count">${n}</span>` : ''}`;
+      b.setAttribute('aria-label', `${p.name} : ${statLabel(cur.action)}, ${n} (ajouter 1)`);
       b.onclick = () => {
         p[cur.action] = (p[cur.action] || 0) + 1;
         cur.undo.push({ key: p.key, stat: cur.action });
-        const label = (LIVE.find(s => s[0] === cur.action) || [])[2];
-        E.toast(`${label} · ${p.name.split(' ')[0]} (${p[cur.action]})`);
         save(); draw();
+        const again = [...document.querySelectorAll('.mstats-player')].find(x => x.getAttribute('aria-label').startsWith(p.name + ' :'));
+        if (again) again.classList.add('flash');
       };
       grid.appendChild(b);
     });
     body.appendChild(grid);
-    const last = cur.undo[cur.undo.length - 1];
-    const undo = btn(last ? 'Annuler la dernière action' : 'Rien à annuler', 'outline small mstats-undo', () => {
-      const u = cur.undo.pop(); if (!u) return;
-      const p = d.players.find(x => x.key === u.key); if (p && p[u.stat] > 0) p[u.stat]--;
-      save(); draw();
-    });
-    undo.disabled = !last;
-    body.appendChild(undo);
+    body.appendChild(el('p', 'help mstats-help', 'Touche et mêlée : onglet Équipe. Temps de jeu et corrections : onglet Tableau.'));
   }
 
   function drawTable(body) {
@@ -9776,7 +9830,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
         row.appendChild(el('span', '', pl));
         const v = el('strong', '', String(d.team[k][pk] || 0));
         if (edit) {
-          row.appendChild(btn('−', 'outline small icon-only', () => { if (d.team[k][pk] > 0) { d.team[k][pk]--; v.textContent = d.team[k][pk]; ratio(); save(); } }));
+          row.appendChild(btn('−', 'ghost small icon-only mstats-minus', () => { if (d.team[k][pk] > 0) { d.team[k][pk]--; v.textContent = d.team[k][pk]; ratio(); save(); } }));
           row.lastChild.setAttribute('aria-label', `${label} ${pl.toLowerCase()} : moins 1`);
           row.appendChild(v);
           row.appendChild(btn('+', 'primary small icon-only', () => { d.team[k][pk]++; v.textContent = d.team[k][pk]; ratio(); save(); }));

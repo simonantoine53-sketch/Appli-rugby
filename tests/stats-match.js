@@ -22,11 +22,13 @@ const PAST = '30000000-0000-4000-8000-000000000004', WITH_SHEET = '30000000-0000
   await coach.waitForSelector('#modal-match-stats:not(.hidden) .mstats-player', { timeout: 15000 });
   const n = await coach.$$eval('.mstats-player', b => b.length);
   t.check(n >= 3, `joueurs proposés (réponses « Présent ») : ${n}`);
-  const first = await coach.$eval('.mstats-player .mstats-pname', e => e.textContent);
+  const first = await coach.$eval('.mstats-player', e => e.getAttribute('aria-label').split(' :')[0]);
+  t.check(await coach.isVisible('.mstats-step:has-text("L’action")') && await coach.isVisible('.mstats-group-title:has-text("Défense")'), 'en direct : étapes « 1 L’action », « 2 Le joueur », actions par famille');
   await coach.click('.mstats-actions .chip:has-text("Essai")');
   await coach.click('.mstats-player >> nth=0'); await coach.click('.mstats-player >> nth=0');
   t.check((await coach.$eval('.mstats-player >> nth=0', e => e.querySelector('.mstats-count').textContent)) === '2', 'en direct : +1 à chaque appui (2 essais)');
-  await coach.click('button:has-text("Annuler la dernière action")');
+  t.check(/Dernière action : Essai/.test(await coach.$eval('.mstats-last', e => e.innerText)), 'bandeau « Dernière action »');
+  await coach.click('.mstats-last button:has-text("Annuler")');
   t.check((await coach.$eval('.mstats-player >> nth=0', e => e.querySelector('.mstats-count').textContent)) === '1', 'annuler la dernière action');
   await coach.click('.mstats-actions .chip:has-text("Plaquage réussi")');
   for (let i = 0; i < 3; i++) await coach.click('.mstats-player >> nth=1');
@@ -48,7 +50,7 @@ const PAST = '30000000-0000-4000-8000-000000000004', WITH_SHEET = '30000000-0000
   await coach.click('.mstats-phase:has(h4:text-is("Touche")) .mstats-phase-row:has-text("Perdue") button[aria-label$="plus 1"]');
   t.check(/2\/3 gagnées \(67 %\)/.test(await coach.$eval('.mstats-phase', e => e.innerText)), 'équipe : touche (2/3 gagnées, 67 %)');
   await t.shot(coach, `${view}-stats-3-equipe`);
-  t.check(await coach.waitForFunction(() => document.querySelector('#mstats-state').textContent === 'Enregistré', null, { timeout: 8000 }).then(() => true, () => false), 'enregistré automatiquement');
+  t.check(await coach.waitForFunction(() => document.querySelector('#mstats-state').classList.contains('saved'), null, { timeout: 8000 }).then(() => true, () => false), 'enregistré automatiquement');
   const saved = await coach.evaluate(id => window.RugbyAccount.sb.from('match_stats').select('data').eq('event_id', id).maybeSingle().then(r => r.data && r.data.data), PAST);
   const p0 = saved && saved.players[0];
   t.check(p0 && p0.tries === 1 && p0.minutes === 80 && saved.players[1].tk_ok === 3 && saved.team.touche.won === 2 && saved.team.touche.lost === 1, 'base : essais, temps de jeu, plaquages, touche bien enregistrés');

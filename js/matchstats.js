@@ -78,6 +78,7 @@
     cur = { ev, staff, data: null, mode: staff ? 'live' : 'table', action: 'tk_ok', undo: [], timer: null };
     $('#mstats-title').textContent = `Stats · ${ev.home === false ? 'À' : 'Contre'} ${ev.opponent || 'adversaire'}`;
     const body = $('#mstats-body'); body.replaceChildren(el('p', 'muted', 'Chargement…'));
+    const st = $('#mstats-state'); st.className = 'mstats-state'; st.removeAttribute('title'); st.removeAttribute('aria-label');
     E.openModal('modal-match-stats');
     track('match_stats_open', { staff });
     const { data: row, error } = await sb.from('match_stats').select('data').eq('event_id', ev.id).maybeSingle();
@@ -88,16 +89,24 @@
     draw();
   }
 
+  /** Pastille d'état dans l'en-tête : rond qui tourne, coche verte, ou alerte (le détail au survol et pour les lecteurs d'écran). */
+  function setState(state, detail) {
+    const s = $('#mstats-state');
+    s.className = 'mstats-state ' + state;
+    const label = state === 'saving' ? 'Enregistrement…' : state === 'saved' ? 'Enregistré' : detail || 'Non enregistré';
+    s.title = label; s.setAttribute('aria-label', label);
+  }
   function save() {
     if (!cur || !cur.staff) return;
     clearTimeout(cur.timer);
     const c = cur;
-    $('#mstats-state').textContent = 'Enregistrement…';
+    setState('saving');
     c.timer = setTimeout(async () => {
-      if (window.RugbyDemo && window.RugbyDemo.isOn()) { $('#mstats-state').textContent = 'Mode démo : rien n’est enregistré'; return; }
+      if (window.RugbyDemo && window.RugbyDemo.isOn()) { setState('error', 'Mode démo : rien n’est enregistré'); return; }
       const { error } = await sb.from('match_stats').upsert({ event_id: c.ev.id, team_id: c.ev.team_id, data: c.data });
       if (c !== cur) return;
-      $('#mstats-state').textContent = error ? 'Non enregistré : ' + A.errMsg(error) : 'Enregistré';
+      setState(error ? 'error' : 'saved', error ? 'Non enregistré : ' + A.errMsg(error) : '');
+      if (error) E.toast('Stats non enregistrées : ' + A.errMsg(error));
       if (!error) c.exists = true;
     }, 700);
   }
@@ -134,39 +143,66 @@
     ].map(([l, v]) => `<div><strong>${v}</strong><span>${l}</span></div>`).join(''));
   }
 
+  // Actions de la saisie en direct, rangées par famille
+  const GROUPS = [
+    ['Défense', ['tk_ok', 'tk_ko', 'tk_help']],
+    ['Ballon', ['lost', 'rec', 'breaks']],
+    ['Points', ['tries', 'conv', 'pen', 'drop']],
+    ['Discipline', ['fouls', 'yellow', 'red']]
+  ];
+  const statLabel = k => (STATS.find(s => s[0] === k) || [])[2] || k;
+  const firstName = name => { const w = String(name || '').trim().split(/\s+/); return w[0] + (w[1] ? ' ' + w[1].charAt(0) + '.' : ''); };
+  const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('');
+
   function drawLive(body) {
     const d = cur.data;
-    body.appendChild(el('p', 'help mstats-help', 'Choisis l’action, puis touche le joueur : +1. Les points et la touche / mêlée sont dans l’onglet Équipe.'));
-    const chips = el('div', 'mstats-actions');
-    LIVE.forEach(([k, , label]) => {
-      const b = el('button', 'chip' + (cur.action === k ? ' on' : '')); b.type = 'button'; b.textContent = label;
-      b.setAttribute('aria-pressed', String(cur.action === k));
-      b.onclick = () => { cur.action = k; draw(); };
-      chips.appendChild(b);
+    // Dernière action, avec « Annuler » juste à côté
+    const last = cur.undo[cur.undo.length - 1];
+    const lastP = last && d.players.find(x => x.key === last.key);
+    const bar = el('div', 'mstats-last' + (last ? '' : ' empty'));
+    bar.appendChild(el('span', '', last && lastP ? `Dernière action : <strong>${esc(statLabel(last.stat))}</strong> · ${esc(firstName(lastP.name))} (${lastP[last.stat]})` : 'Choisis une action, puis touche le joueur : +1.'));
+    if (last) bar.appendChild(btn('Annuler', 'outline small', () => {
+      const u = cur.undo.pop(); if (!u) return;
+      const p = d.players.find(x => x.key === u.key); if (p && p[u.stat] > 0) p[u.stat]--;
+      save(); draw();
+    }));
+    body.appendChild(bar);
+
+    body.appendChild(el('h4', 'mstats-step', '<span>1</span> L’action'));
+    const groups = el('div', 'mstats-groups');
+    GROUPS.forEach(([title, keys]) => {
+      const g = el('div', 'mstats-group');
+      g.appendChild(el('span', 'mstats-group-title', title));
+      const row = el('div', 'mstats-actions');
+      keys.forEach(k => {
+        const b = el('button', 'chip' + (cur.action === k ? ' on' : '')); b.type = 'button'; b.textContent = statLabel(k);
+        b.setAttribute('aria-pressed', String(cur.action === k));
+        b.onclick = () => { cur.action = k; draw(); };
+        row.appendChild(b);
+      });
+      g.appendChild(row);
+      groups.appendChild(g);
     });
-    body.appendChild(chips);
+    body.appendChild(groups);
+
+    body.appendChild(el('h4', 'mstats-step', `<span>2</span> Le joueur <small class="muted">+1 ${esc(statLabel(cur.action).toLowerCase())}</small>`));
     const grid = el('div', 'mstats-players');
-    d.players.forEach(p => {
+    d.players.slice().sort((a, b) => (a.num || 99) - (b.num || 99)).forEach(p => {
       const b = el('button', 'mstats-player'); b.type = 'button';
-      b.innerHTML = `${p.num ? `<span class="mstats-num">${p.num}</span>` : ''}<span class="mstats-pname">${esc(p.name)}</span><span class="mstats-count">${p[cur.action] || 0}</span>`;
+      const n = p[cur.action] || 0;
+      b.innerHTML = `<span class="mstats-big">${p.num || esc(initials(p.name))}</span><span class="mstats-pname">${esc(firstName(p.name))}</span>${n ? `<span class="mstats-count">${n}</span>` : ''}`;
+      b.setAttribute('aria-label', `${p.name} : ${statLabel(cur.action)}, ${n} (ajouter 1)`);
       b.onclick = () => {
         p[cur.action] = (p[cur.action] || 0) + 1;
         cur.undo.push({ key: p.key, stat: cur.action });
-        const label = (LIVE.find(s => s[0] === cur.action) || [])[2];
-        E.toast(`${label} · ${p.name.split(' ')[0]} (${p[cur.action]})`);
         save(); draw();
+        const again = [...document.querySelectorAll('.mstats-player')].find(x => x.getAttribute('aria-label').startsWith(p.name + ' :'));
+        if (again) again.classList.add('flash');
       };
       grid.appendChild(b);
     });
     body.appendChild(grid);
-    const last = cur.undo[cur.undo.length - 1];
-    const undo = btn(last ? 'Annuler la dernière action' : 'Rien à annuler', 'outline small mstats-undo', () => {
-      const u = cur.undo.pop(); if (!u) return;
-      const p = d.players.find(x => x.key === u.key); if (p && p[u.stat] > 0) p[u.stat]--;
-      save(); draw();
-    });
-    undo.disabled = !last;
-    body.appendChild(undo);
+    body.appendChild(el('p', 'help mstats-help', 'Touche et mêlée : onglet Équipe. Temps de jeu et corrections : onglet Tableau.'));
   }
 
   function drawTable(body) {
@@ -226,7 +262,7 @@
         row.appendChild(el('span', '', pl));
         const v = el('strong', '', String(d.team[k][pk] || 0));
         if (edit) {
-          row.appendChild(btn('−', 'outline small icon-only', () => { if (d.team[k][pk] > 0) { d.team[k][pk]--; v.textContent = d.team[k][pk]; ratio(); save(); } }));
+          row.appendChild(btn('−', 'ghost small icon-only mstats-minus', () => { if (d.team[k][pk] > 0) { d.team[k][pk]--; v.textContent = d.team[k][pk]; ratio(); save(); } }));
           row.lastChild.setAttribute('aria-label', `${label} ${pl.toLowerCase()} : moins 1`);
           row.appendChild(v);
           row.appendChild(btn('+', 'primary small icon-only', () => { d.team[k][pk]++; v.textContent = d.team[k][pk]; ratio(); save(); }));
