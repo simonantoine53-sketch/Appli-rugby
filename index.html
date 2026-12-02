@@ -74,7 +74,7 @@
   })();
 </script>
 <!-- Feuille de style après l'écran de démarrage : il s'affiche sans l'attendre (réseau lent) -->
-<link rel="stylesheet" href="css/style.css?v=202612021350">
+<link rel="stylesheet" href="css/style.css?v=202612021450">
 
 <div id="announce-bar" class="announce-bar hidden"></div>
 
@@ -656,6 +656,17 @@
         <label>Fin<input id="ce-end" type="time" title="Heure de fin (facultatif)"></label>
       </div>
       <label>Lieu<input id="ce-location" type="text" maxlength="200" placeholder="Ex. Club-house"></label>
+      <fieldset class="ce-audience">
+        <legend>Qui le voit ?</legend>
+        <div class="day-chips" role="group" aria-label="Public de l’événement">
+          <label><input type="checkbox" name="ce-aud" value="all" checked><span>Tout le club</span></label>
+          <label><input type="checkbox" name="ce-aud" value="bureau"><span>Bureau</span></label>
+          <label><input type="checkbox" name="ce-aud" value="staff"><span>Coachs et staff</span></label>
+          <label><input type="checkbox" name="ce-aud" value="joueurs"><span>Joueurs</span></label>
+          <label><input type="checkbox" name="ce-aud" value="parents"><span>Parents</span></label>
+        </div>
+        <p class="help">Coche un ou plusieurs publics pour le réserver. Le bureau voit toujours tout.</p>
+      </fieldset>
       <label>Infos pour le club<textarea id="ce-notes" class="admin-textarea" rows="3" maxlength="2000" placeholder="Programme, tarif, inscription… (facultatif)"></textarea></label>
       <p id="ce-error" class="form-error" role="alert"></p>
       <button id="ce-submit" class="btn primary wide" type="submit">Enregistrer</button>
@@ -792,33 +803,33 @@
 <input type="file" id="file-import" accept="application/json" hidden>
 <datalist id="player-names"></datalist>
 
-<script src="js/update.js?v=202612021350"></script>
-<script src="js/legal.js?v=202612021350"></script>
-<script src="js/consent.js?v=202612021350"></script>
-<script src="js/selects.js?v=202612021350"></script>
-<script src="js/dialog.js?v=202612021350"></script>
-<script src="js/icons.js?v=202612021350"></script>
-<script src="js/field.js?v=202612021350"></script>
-<script src="js/formations.js?v=202612021350"></script>
-<script src="js/objects.js?v=202612021350"></script>
-<script src="js/export.js?v=202612021350"></script>
-<script src="vendor/supabase.min.js?v=202612021350"></script>
-<script src="js/config.js?v=202612021350"></script>
-<script src="js/offline.js?v=202612021350"></script>
-<script src="js/demo.js?v=202612021350"></script>
-<script src="js/editor.js?v=202612021350"></script>
-<script src="js/account.js?v=202612021350"></script>
-<script src="js/push.js?v=202612021350"></script>
-<script src="js/profile.js?v=202612021350"></script>
-<script src="js/compte.js?v=202612021350"></script>
-<script src="js/admin.js?v=202612021350"></script>
-<script src="js/agenda.js?v=202612021350"></script>
-<script src="js/club.js?v=202612021350"></script>
-<script src="js/stats.js?v=202612021350"></script>
-<script src="js/sponsors.js?v=202612021350"></script>
-<script src="js/calimport.js?v=202612021350"></script>
-<script src="js/sheets.js?v=202612021350"></script>
-<script src="js/tour.js?v=202612021350"></script>
-<script src="js/hub.js?v=202612021350"></script>
+<script src="js/update.js?v=202612021450"></script>
+<script src="js/legal.js?v=202612021450"></script>
+<script src="js/consent.js?v=202612021450"></script>
+<script src="js/selects.js?v=202612021450"></script>
+<script src="js/dialog.js?v=202612021450"></script>
+<script src="js/icons.js?v=202612021450"></script>
+<script src="js/field.js?v=202612021450"></script>
+<script src="js/formations.js?v=202612021450"></script>
+<script src="js/objects.js?v=202612021450"></script>
+<script src="js/export.js?v=202612021450"></script>
+<script src="vendor/supabase.min.js?v=202612021450"></script>
+<script src="js/config.js?v=202612021450"></script>
+<script src="js/offline.js?v=202612021450"></script>
+<script src="js/demo.js?v=202612021450"></script>
+<script src="js/editor.js?v=202612021450"></script>
+<script src="js/account.js?v=202612021450"></script>
+<script src="js/push.js?v=202612021450"></script>
+<script src="js/profile.js?v=202612021450"></script>
+<script src="js/compte.js?v=202612021450"></script>
+<script src="js/admin.js?v=202612021450"></script>
+<script src="js/agenda.js?v=202612021450"></script>
+<script src="js/club.js?v=202612021450"></script>
+<script src="js/stats.js?v=202612021450"></script>
+<script src="js/sponsors.js?v=202612021450"></script>
+<script src="js/calimport.js?v=202612021450"></script>
+<script src="js/sheets.js?v=202612021450"></script>
+<script src="js/tour.js?v=202612021450"></script>
+<script src="js/hub.js?v=202612021450"></script>
 </body>
 </html>

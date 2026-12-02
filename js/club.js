@@ -30,6 +30,7 @@
   }
 
   const CLUB_KIND = { soiree: 'Soirée', tournoi: 'Tournoi', reunion: 'Réunion', autre: 'Club' };
+  const AUDIENCE = { bureau: 'bureau', staff: 'coachs et staff', joueurs: 'joueurs', parents: 'parents' };
   const TEAM_KIND = { match: 'Match', training: 'Entraînement', other: 'Rendez-vous' };
   const title = ev => ev.source === 'club' ? ev.title
     : ev.kind === 'match' ? `${ev.home === false ? 'À' : 'Contre'} ${ev.opponent || 'adversaire à définir'}`
@@ -61,6 +62,7 @@
     body.appendChild(el('div', 'ev-meta', `${tag}<span>${hours}</span>${ev.cancelled ? '<span class="ev-cancel">Annulé</span>' : ''}`));
     body.appendChild(el('div', 'ev-title', esc(title(ev))));
     if (ev.location) body.appendChild(el('div', 'ev-place', esc(ev.location)));
+    if (club && ev.audience && ev.audience.length) body.appendChild(el('div', 'club-audience', 'Visible : ' + ev.audience.map(a => AUDIENCE[a] || a).join(', ')));
     if (club && ev.notes) body.appendChild(el('p', 'ev-notes', linkify(ev.notes)));
     if (club && ev.club_id && isClubAdmin(ev.club_id)) {
       const acts = el('div', 'club-ev-actions');
@@ -160,9 +162,18 @@
     $('#ce-end').value = ev && ev.ends_at ? toInputTime(ev.ends_at) : '';
     $('#ce-location').value = ev ? ev.location || '' : '';
     $('#ce-notes').value = ev ? ev.notes || '' : '';
+    const aud = ev && ev.audience && ev.audience.length ? ev.audience : null;
+    document.querySelectorAll('input[name="ce-aud"]').forEach(c => { c.checked = aud ? aud.includes(c.value) : c.value === 'all'; });
     $('#ce-error').textContent = '';
     E.openModal('modal-club-event');
   }
+  // « Tout le club » ou des publics choisis (cumulables) : cocher l'un décoche l'autre
+  document.querySelectorAll('input[name="ce-aud"]').forEach(c => c.addEventListener('change', () => {
+    const all = document.querySelector('input[name="ce-aud"][value="all"]'), some = [...document.querySelectorAll('input[name="ce-aud"]:not([value="all"])')];
+    if (c === all && all.checked) some.forEach(x => { x.checked = false; });
+    else if (c !== all && c.checked) all.checked = false;
+    if (!all.checked && !some.some(x => x.checked)) all.checked = true;
+  }));
   const form = $('#club-event-form');
   if (form) form.onsubmit = async e => {
     e.preventDefault();
@@ -180,7 +191,8 @@
       kind: (document.querySelector('input[name="ce-kind"]:checked') || {}).value || 'autre',
       title: $('#ce-title').value.trim(),
       starts_at: start.toISOString(), ends_at: end ? end.toISOString() : null,
-      location: $('#ce-location').value.trim() || null, notes: $('#ce-notes').value.trim() || null
+      location: $('#ce-location').value.trim() || null, notes: $('#ce-notes').value.trim() || null,
+      audience: (() => { const a = [...document.querySelectorAll('input[name="ce-aud"]:checked')].map(c => c.value).filter(v => v !== 'all'); return a.length ? a : null; })()
     };
     if (!row.title) { err.textContent = 'Donne un titre à l’événement.'; return; }
     submit.disabled = true;

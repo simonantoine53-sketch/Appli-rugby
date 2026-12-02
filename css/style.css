@@ -1763,6 +1763,10 @@ img, svg { -webkit-user-drag: none; }
 .ev-kind.club { background: var(--neutral-soft); color: var(--neutral-ink); }
 .club-team { font-weight: 700; color: var(--text); }
 .club-ev-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.club-audience { font-size: 13px; font-weight: 700; color: var(--muted); }
+.ce-audience { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.ce-audience legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
+.ce-audience .help { margin: 0; }
 .club-home { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
 .club-home-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .club-home-list li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 15px; }
