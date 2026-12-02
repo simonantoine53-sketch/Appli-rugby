@@ -396,6 +396,8 @@
       tile('strats', 'Stratégies', d.toWatch.length ? plural(d.toWatch.length, 'à regarder', 'à regarder') : plural(d.published.length, 'de l’équipe', 'de l’équipe'), () => { A.setLibTab('team'); E.go('strats'); }, { badge: d.toWatch.length });
       tile('team', 'Équipe', plural(d.members, 'membre', 'membres'), () => E.go('team'));
       tile('agenda', 'Agenda', nextLabel(d), () => E.go('agenda'), { badge: d.agenda.events.filter(e => e.convoked && !e.mine).length });
+      // Un joueur peut inviter un coéquipier : le coach valide toujours son arrivée
+      if (!(A.team() || {}).notMember) tile('invite', 'Inviter', 'Un coéquipier : le coach valide son arrivée', () => A.shareCode());
       if ((d.sheets || []).some(m => m.sheet === 'published')) tile('compos', 'Compos', sheetLabel(d), () => E.go('compos'));
     }
     return grid;

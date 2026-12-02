@@ -6515,7 +6515,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     body.appendChild(box);
     body.appendChild(el('p', 'help invite-explain', forClub
       ? 'Avec ce code, la personne rejoint le club, puis choisit ses équipes (comme joueur ou comme coach). Chaque demande est validée par le coach de l’équipe ou le bureau.'
-      : `Avec ce code, la personne demande directement à rejoindre « ${esc(t.name)} »${club ? ` (et entre dans le club ${esc(club.name)})` : ''}. Tu valides sa demande dans Équipe.`));
+      : `Avec ce code, la personne demande directement à rejoindre « ${esc(t.name)} »${club ? ` (et entre dans le club ${esc(club.name)})` : ''}. ${isStaff() ? 'Tu valides sa demande dans Équipe.' : 'Le coach valide son arrivée.'}`));
     const msg = el('textarea', 'admin-textarea invite-msg'); msg.rows = 6; msg.maxLength = 600; msg.setAttribute('aria-label', 'Message d’invitation');
     msg.value = forClub
       ? `Salut ! Rejoins le club « ${club.name} » sur Rugbeo : stratégies, convocations et compos au même endroit.\n\nTouche ce lien, crée ton compte (gratuit), puis choisis tes équipes :\n${link}\n\n(Si le lien ne marche pas : ${url} puis le code ${code})`
@@ -12104,6 +12104,8 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       tile('strats', 'Stratégies', d.toWatch.length ? plural(d.toWatch.length, 'à regarder', 'à regarder') : plural(d.published.length, 'de l’équipe', 'de l’équipe'), () => { A.setLibTab('team'); E.go('strats'); }, { badge: d.toWatch.length });
       tile('team', 'Équipe', plural(d.members, 'membre', 'membres'), () => E.go('team'));
       tile('agenda', 'Agenda', nextLabel(d), () => E.go('agenda'), { badge: d.agenda.events.filter(e => e.convoked && !e.mine).length });
+      // Un joueur peut inviter un coéquipier : le coach valide toujours son arrivée
+      if (!(A.team() || {}).notMember) tile('invite', 'Inviter', 'Un coéquipier : le coach valide son arrivée', () => A.shareCode());
       if ((d.sheets || []).some(m => m.sheet === 'published')) tile('compos', 'Compos', sheetLabel(d), () => E.go('compos'));
     }
     return grid;
