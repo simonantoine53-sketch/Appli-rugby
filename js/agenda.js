@@ -320,6 +320,16 @@
     const tools = el('div', 'ev-tools');
     if (ev.kind === 'match' && window.RugbySheets) tools.appendChild(btn(staff ? 'Feuille de match' : 'Voir la compo', 'secondary small', () => E.go('compos', ev.id)));
     // Stats du match : le staff les saisit (en direct ou après) ; les joueurs les voient une fois saisies
+    if (ev.kind === 'match' && ev.video_url) tools.appendChild(btn('▶ Voir la vidéo', 'secondary small', () => openVideo(ev.video_url)));
+    // Le staff ajoute ou change la vidéo depuis le menu ⋯ (ci-dessous)
+    const editVideo = async () => {
+      const url = await askVideo(ev.video_url, 'match');
+      if (url === null) return;
+      const { error } = await sb.from('team_events').update({ video_url: url || null }).eq('id', ev.id);
+      if (error) return E.toast(A.errMsg(error));
+      E.toast(url ? 'Vidéo ajoutée : toute l’équipe peut la voir.' : 'Vidéo retirée.');
+      render(root, ev.id);
+    };
     const MS = window.RugbyMatchStats;
     if (ev.kind === 'match' && MS) {
       const b = btn(staff ? 'Stats du match' : 'Voir les stats', 'secondary small', () => MS.open(ev));
@@ -335,7 +345,7 @@
         choose(info, question, [[`Seulement le ${dayShort(ev.starts_at)}`, () => run([ev])], [`Celle-ci et les ${next.length - 1} suivantes`, () => run(next)]]);
       };
       // Actions rares et sensibles : rangées dans le menu ⋯, avec confirmation
-      const items = [
+      const items = (ev.kind === 'match' ? [[ev.video_url ? 'Changer la vidéo' : 'Ajouter la vidéo du match (Veo…)', editVideo]] : []).concat([
         [ev.cancelled ? 'Rétablir l’événement' : 'Annuler l’événement', ev.cancelled ? () => setCancelled([ev], false, refresh)
           : scope(`Annuler « ${label(ev)} » ? Les membres seront prévenus.`, list => setCancelled(list, true, refresh))],
         ['Supprimer définitivement', scope(`Supprimer définitivement « ${label(ev)} » et les réponses ?`, async list => {
@@ -343,9 +353,9 @@
           if (err) return E.toast(err.message);
           E.toast(list.length > 1 ? `${list.length} séances supprimées.` : 'Événement supprimé.'); E.go('agenda');
         })]
-      ];
+      ]);
       const more = btn('⋯', 'outline small', () => window.RugbySelect.openMenu(more, items, label(ev)));
-      more.title = 'Annuler ou supprimer'; more.setAttribute('aria-label', 'Plus d’actions : annuler ou supprimer'); more.setAttribute('aria-haspopup', 'menu');
+      more.title = 'Plus d’actions'; more.setAttribute('aria-label', ev.kind === 'match' ? 'Plus d’actions : vidéo, annuler ou supprimer' : 'Plus d’actions : annuler ou supprimer'); more.setAttribute('aria-haspopup', 'menu');
       tools.appendChild(more);
     }
     info.appendChild(tools);
@@ -681,7 +691,23 @@
     if (location.hash === '#/agenda/' + firstId) E.refreshView(); else E.go('agenda', n > 1 ? '' : firstId);
   };
 
+  /* ---------- Vidéos (clip Veo, YouTube, Drive…) : un lien, la vidéo reste chez son hébergeur ---------- */
+  /** Demande le lien ; renvoie l'adresse, '' pour retirer la vidéo, ou null si on annule. */
+  async function askVideo(current, what) {
+    const v = await window.RugbyDialog.prompt('Lien de la vidéo', current || '', {
+      title: current ? 'Changer la vidéo' : 'Ajouter une vidéo', type: 'url', placeholder: 'https://app.veo.co/…', ok: 'Enregistrer', maxLength: 500, required: false,
+      message: `Dans Veo : découpe le moment (clip), puis Partager › Copier le lien, et colle-le ici. YouTube ou Google Drive marchent aussi. ${current ? 'Vide le champ pour retirer la vidéo.' : ''}`.trim()
+    });
+    if (v === null || v === undefined) return null;
+    const url = v.trim();
+    if (!url) return '';
+    if (!/^https:\/\/[^\s]+\.[^\s]+$/.test(url)) { E.toast('Colle une adresse complète qui commence par https://'); return null; }
+    track('video_link', { what, host: (url.match(/^https:\/\/([^/]+)/) || [])[1] || '' });
+    return url;
+  }
+  const openVideo = url => { track('video_open'); window.open(url, '_blank', 'noopener'); };
+
   /** Accueil → « Voir le programme du club » : Agenda, onglet Le club. */
   const showClub = () => { tab = 'club'; E.go('agenda'); };
-  window.RugbyAgenda = { render, upcoming, answer, remind, openForm, notify, openSubscribe, label, short, time, dayShort, showClub };
+  window.RugbyAgenda = { render, upcoming, answer, remind, openForm, notify, openSubscribe, label, short, time, dayShort, showClub, askVideo, openVideo };
 })();

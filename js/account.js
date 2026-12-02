@@ -1514,7 +1514,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       if (!S.team) { root.replaceChildren(); root.classList.remove('refreshing'); root.appendChild(teamForms()); return; }
       if (libTab === 'team') markSeen();
     }
-    let q = sb.from('drawings').select('id, title, data, visibility, team_id, owner_id, published_at, updated_at, share_token, share_mode, owner:profiles!drawings_owner_profile_fk(display_name)').order(libTab === 'team' ? 'published_at' : 'updated_at', { ascending: false });
+    let q = sb.from('drawings').select('id, title, data, visibility, team_id, owner_id, published_at, updated_at, share_token, share_mode, video_url, owner:profiles!drawings_owner_profile_fk(display_name)').order(libTab === 'team' ? 'published_at' : 'updated_at', { ascending: false });
     q = libTab === 'mine' ? q.eq('owner_id', actorId()) : q.eq('team_id', S.team.id).eq('visibility', libTab === 'proposed' ? 'proposed' : 'team');
     const { data, error } = await q;
     if (seq !== renderSeq) return;
@@ -1584,6 +1584,17 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       const n = commentCounts[row.id] || 0;
       btns.appendChild(btn(n ? `${n} commentaire${n > 1 ? 's' : ''}` : 'Commenter', 'outline small', () => openComments(row, refresh)));
     }
+    // Vidéo (clip Veo du match où la combinaison a été jouée…) : un bouton pour tous, le lien se gère dans le menu
+    const AG = window.RugbyAgenda;
+    if (row.video_url && AG) btns.appendChild(btn('▶ Vidéo', 'outline small', () => AG.openVideo(row.video_url)));
+    if (AG && (mine || coachHere)) menu.push([row.video_url ? 'Changer la vidéo' : 'Ajouter une vidéo (Veo…)', async () => {
+      const url = await AG.askVideo(row.video_url, 'strategie');
+      if (url === null) return;
+      const { error } = await sb.from('drawings').update({ video_url: url || null }).eq('id', row.id);
+      if (error) return E.toast(errMsg(error));
+      E.toast(url ? (row.visibility === 'team' ? 'Vidéo ajoutée : l’équipe la voit sur la stratégie.' : 'Vidéo ajoutée.') : 'Vidéo retirée.');
+      refresh();
+    }]);
     if (row.owner_id !== actorId() && !isCoach()) menu.push(['Regarder', () => loadCloud(row)], ['Ouvrir dans l’éditeur', () => loadCloud(row, true)]);
     else menu.push(['Ouvrir', () => loadCloud(row)]);
     const canCopy = mine || isCoach() || mode !== 'app';
@@ -1673,7 +1684,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     const t = S.team.id, staff = isStaff(), coach = isCoach();
     const [members, published, myViews, proposals, counts] = await Promise.all([
       sb.from('team_members').select('user_id, status').eq('team_id', t),
-      sb.from('drawings').select('id, title, data, visibility, team_id, owner_id, published_at, updated_at, share_token, share_mode').eq('team_id', t).eq('visibility', 'team').order('published_at', { ascending: false }),
+      sb.from('drawings').select('id, title, data, visibility, team_id, owner_id, published_at, updated_at, share_token, share_mode, video_url').eq('team_id', t).eq('visibility', 'team').order('published_at', { ascending: false }),
       sb.from('drawing_views').select('drawing_id').eq('user_id', actorId()),
       coach ? sb.from('drawings').select('id', { count: 'exact', head: true }).eq('team_id', t).eq('visibility', 'proposed') : Promise.resolve({ count: 0 }),
       staff ? sb.rpc('team_view_counts', { p_team: t }) : Promise.resolve({ data: [] })
