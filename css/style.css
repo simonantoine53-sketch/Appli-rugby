@@ -1764,6 +1764,12 @@ img, svg { -webkit-user-drag: none; }
 .club-team { font-weight: 700; color: var(--text); }
 .club-ev-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .club-audience { font-size: 13px; font-weight: 700; color: var(--muted); }
+.club-rsvp { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.club-rsvp-q { font-size: 14px; font-weight: 700; }
+.club-rsvp .rsvp { margin-top: 0; }
+.club-rsvp-who summary { cursor: pointer; font-size: 14px; font-weight: 600; padding: 4px 0; }
+.club-rsvp-who .y { color: var(--success); } .club-rsvp-who .m { color: var(--warning); } .club-rsvp-who .n { color: var(--danger); }
+.club-rsvp-who p { margin: 2px 0; }
 .ce-audience { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .ce-audience legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
 .ce-audience .help { margin: 0; }

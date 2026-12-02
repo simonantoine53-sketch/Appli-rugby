@@ -1841,6 +1841,12 @@ img, svg { -webkit-user-drag: none; }
 .club-team { font-weight: 700; color: var(--text); }
 .club-ev-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .club-audience { font-size: 13px; font-weight: 700; color: var(--muted); }
+.club-rsvp { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.club-rsvp-q { font-size: 14px; font-weight: 700; }
+.club-rsvp .rsvp { margin-top: 0; }
+.club-rsvp-who summary { cursor: pointer; font-size: 14px; font-weight: 600; padding: 4px 0; }
+.club-rsvp-who .y { color: var(--success); } .club-rsvp-who .m { color: var(--warning); } .club-rsvp-who .n { color: var(--danger); }
+.club-rsvp-who p { margin: 2px 0; }
 .ce-audience { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .ce-audience legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
 .ce-audience .help { margin: 0; }
@@ -2521,6 +2527,7 @@ img, svg { -webkit-user-drag: none; }
         </div>
         <p class="help">Coche un ou plusieurs publics pour le réserver. Le bureau voit toujours tout.</p>
       </fieldset>
+      <label class="check"><input id="ce-rsvp" type="checkbox"> Demander qui sera là (Présent / Peut-être / Absent)</label>
       <label>Infos pour le club<textarea id="ce-notes" class="admin-textarea" rows="3" maxlength="2000" placeholder="Programme, tarif, inscription… (facultatif)"></textarea></label>
       <p id="ce-error" class="form-error" role="alert"></p>
       <button id="ce-submit" class="btn primary wide" type="submit">Enregistrer</button>
@@ -9982,6 +9989,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     if (ev.location) body.appendChild(el('div', 'ev-place', esc(ev.location)));
     if (club && ev.audience && ev.audience.length) body.appendChild(el('div', 'club-audience', 'Visible : ' + ev.audience.map(a => AUDIENCE[a] || a).join(', ')));
     if (club && ev.notes) body.appendChild(el('p', 'ev-notes', linkify(ev.notes)));
+    if (club && ev.rsvp && !ev.cancelled) { const box = el('div', 'club-rsvp'); body.appendChild(box); rsvpBlock(ev, box); }
     if (club && ev.club_id && isClubAdmin(ev.club_id)) {
       const acts = el('div', 'club-ev-actions');
       acts.appendChild(btn('Modifier', 'outline small', () => openForm(ev.club_id, ev, refresh)));
@@ -10000,6 +10008,44 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       c.onclick = () => { A.selectTeam(A.teamKey(mine)); E.go('agenda', ev.id); };
     }
     return c;
+  }
+
+  /* ---------- « Qui sera là ? » sur un événement du club ---------- */
+  let authId = null;
+  const myId = async () => authId || (authId = ((await sb.auth.getUser()).data.user || {}).id);
+  const RSVP = [['yes', 'Présent'], ['maybe', 'Peut-être'], ['no', 'Absent']];
+  async function rsvpBlock(ev, box) {
+    const [me, { data: rows }] = await Promise.all([myId(), sb.rpc('club_event_who', { p_event: ev.id })]);
+    const all = rows || [];
+    const mine = (all.find(r => r.user_id === me) || {}).status;
+    box.replaceChildren();
+    box.appendChild(el('div', 'club-rsvp-q', 'Tu seras là ?'));
+    const row = el('div', 'rsvp');
+    RSVP.forEach(([s, l]) => {
+      const b = btn(l, 'rsvp-btn ' + s, async () => {
+        if (window.RugbyDemo && window.RugbyDemo.isOn()) return E.toast('Mode démo : rien n’est enregistré.');
+        const { error } = mine === s
+          ? await sb.from('club_event_responses').delete().eq('event_id', ev.id).eq('user_id', me)
+          : await sb.from('club_event_responses').upsert({ event_id: ev.id, user_id: me, status: s, updated_at: new Date().toISOString() });
+        if (error) return E.toast(A.errMsg(error));
+        track('club_rsvp', { status: mine === s ? 'none' : s });
+        E.toast(mine === s ? 'Réponse retirée.' : `Réponse envoyée : ${l.toLowerCase()}.`);
+        rsvpBlock(ev, box);
+      });
+      b.setAttribute('aria-pressed', String(mine === s));
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+    const by = s => all.filter(r => r.status === s);
+    const n = { yes: by('yes').length, maybe: by('maybe').length, no: by('no').length };
+    if (!all.length) { box.appendChild(el('p', 'muted small club-rsvp-count', 'Personne n’a encore répondu.')); return; }
+    const det = el('details', 'club-rsvp-who');
+    det.appendChild(el('summary', '', `<span class="y">${n.yes} présent${n.yes > 1 ? 's' : ''}</span>${n.maybe ? ` · <span class="m">${n.maybe} peut-être</span>` : ''}${n.no ? ` · <span class="n">${n.no} absent${n.no > 1 ? 's' : ''}</span>` : ''} <span class="muted">· voir qui</span>`));
+    RSVP.forEach(([s, l]) => {
+      const people = by(s).map(r => r.display_name || 'Membre').sort((a, b) => a.localeCompare(b));
+      if (people.length) det.appendChild(el('p', 'small', `<strong>${l} :</strong> ${people.map(esc).join(', ')}`));
+    });
+    box.appendChild(det);
   }
 
   function list(root, evs, refresh, empty) {
@@ -10080,6 +10126,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     $('#ce-end').value = ev && ev.ends_at ? toInputTime(ev.ends_at) : '';
     $('#ce-location').value = ev ? ev.location || '' : '';
     $('#ce-notes').value = ev ? ev.notes || '' : '';
+    $('#ce-rsvp').checked = !!(ev && ev.rsvp);
     const aud = ev && ev.audience && ev.audience.length ? ev.audience : null;
     document.querySelectorAll('input[name="ce-aud"]').forEach(c => { c.checked = aud ? aud.includes(c.value) : c.value === 'all'; });
     $('#ce-error').textContent = '';
@@ -10110,6 +10157,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       title: $('#ce-title').value.trim(),
       starts_at: start.toISOString(), ends_at: end ? end.toISOString() : null,
       location: $('#ce-location').value.trim() || null, notes: $('#ce-notes').value.trim() || null,
+      rsvp: $('#ce-rsvp').checked,
       audience: (() => { const a = [...document.querySelectorAll('input[name="ce-aud"]:checked')].map(c => c.value).filter(v => v !== 'all'); return a.length ? a : null; })()
     };
     if (!row.title) { err.textContent = 'Donne un titre à l’événement.'; return; }
