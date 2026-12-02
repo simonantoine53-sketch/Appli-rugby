@@ -1744,6 +1744,9 @@ img, svg { -webkit-user-drag: none; }
   .home-bar .logo-terrain { width: 34px; height: 34px; }
   .home-bar .brand strong { font-size: 17px; }
   .hub-team { font-size: 15px; padding: 8px 32px 8px 12px; max-width: 200px; }
+  /* Le sélecteur rétrécit avec la place laissée par « + Dessin » et le compte (sinon il passe dessous) */
+  .hub-bar .brand { overflow: hidden; }
+  .hub-bar .hub-team { min-width: 0; flex: 0 1 auto; width: auto; max-width: 100%; text-overflow: ellipsis; }
   .hub-account { min-width: 42px; height: 42px; }
   .hub-account .avatar-dot { width: 40px; height: 40px; }
 }
