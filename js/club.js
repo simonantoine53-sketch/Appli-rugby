@@ -40,7 +40,7 @@
   async function program(clubId, from, to) {
     const { data, error } = await sb.rpc('club_program', { p_club: clubId, p_from: from.toISOString(), p_to: to.toISOString() });
     if (error) throw error;
-    return Array.isArray(data) ? data : [];
+    return (Array.isArray(data) ? data : []).map(ev => Object.assign({ club_id: clubId }, ev));   // club_id : droits du bureau sur ses événements
   }
   /** Événements du club à venir (pour l'agenda de l'équipe). */
   async function upcoming(clubId, limit) {
@@ -138,7 +138,9 @@
       ul.appendChild(el('li', '', `<span class="club-home-when">${d.toLocaleDateString('fr-FR', { weekday: 'short' })} ${time(d)}</span>${who}<span class="club-home-what">${esc(title(ev))}</span>`));
     });
     box.appendChild(ul);
-    const more = btn(evs.length > 6 ? `Voir tout le programme (${evs.length})` : 'Voir le programme du club', 'linkish', () => { if (window.RugbyAgenda && window.RugbyAgenda.showClub) window.RugbyAgenda.showClub(); });
+    const more = el('button', 'link club-more', evs.length > 6 ? `Voir tout le programme (${evs.length}) ›` : 'Voir le programme du club ›');
+    more.type = 'button';
+    more.onclick = () => { if (window.RugbyAgenda && window.RugbyAgenda.showClub) window.RugbyAgenda.showClub(); };
     box.appendChild(more);
     return box;
   }

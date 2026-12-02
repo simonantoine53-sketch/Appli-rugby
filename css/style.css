@@ -1765,4 +1765,4 @@ img, svg { -webkit-user-drag: none; }
 .club-home-list li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 15px; }
 .club-home-when { font-weight: 700; min-width: 74px; text-transform: capitalize; color: var(--muted); font-size: 14px; }
 .club-home-what { min-width: 0; overflow-wrap: anywhere; }
-.club-home .linkish { align-self: flex-start; }
+.club-home .club-more { align-self: flex-start; border: none; background: none; padding: 4px 0; font: inherit; font-weight: 700; cursor: pointer; }

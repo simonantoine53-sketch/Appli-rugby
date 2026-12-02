@@ -1842,7 +1842,7 @@ img, svg { -webkit-user-drag: none; }
 .club-home-list li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 15px; }
 .club-home-when { font-weight: 700; min-width: 74px; text-transform: capitalize; color: var(--muted); font-size: 14px; }
 .club-home-what { min-width: 0; overflow-wrap: anywhere; }
-.club-home .linkish { align-self: flex-start; }
+.club-home .club-more { align-self: flex-start; border: none; background: none; padding: 4px 0; font: inherit; font-weight: 700; cursor: pointer; }
 
 </style>
 
@@ -9449,7 +9449,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
   async function program(clubId, from, to) {
     const { data, error } = await sb.rpc('club_program', { p_club: clubId, p_from: from.toISOString(), p_to: to.toISOString() });
     if (error) throw error;
-    return Array.isArray(data) ? data : [];
+    return (Array.isArray(data) ? data : []).map(ev => Object.assign({ club_id: clubId }, ev));   // club_id : droits du bureau sur ses événements
   }
   /** Événements du club à venir (pour l'agenda de l'équipe). */
   async function upcoming(clubId, limit) {
@@ -9547,7 +9547,9 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       ul.appendChild(el('li', '', `<span class="club-home-when">${d.toLocaleDateString('fr-FR', { weekday: 'short' })} ${time(d)}</span>${who}<span class="club-home-what">${esc(title(ev))}</span>`));
     });
     box.appendChild(ul);
-    const more = btn(evs.length > 6 ? `Voir tout le programme (${evs.length})` : 'Voir le programme du club', 'linkish', () => { if (window.RugbyAgenda && window.RugbyAgenda.showClub) window.RugbyAgenda.showClub(); });
+    const more = el('button', 'link club-more', evs.length > 6 ? `Voir tout le programme (${evs.length}) ›` : 'Voir le programme du club ›');
+    more.type = 'button';
+    more.onclick = () => { if (window.RugbyAgenda && window.RugbyAgenda.showClub) window.RugbyAgenda.showClub(); };
     box.appendChild(more);
     return box;
   }
