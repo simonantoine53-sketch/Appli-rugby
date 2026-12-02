@@ -136,7 +136,7 @@ async function setVapid(admin: Admin) {
   const { data: secrets } = await admin.from("app_secrets").select("key, value");
   const sec = Object.fromEntries((secrets || []).map((s: { key: string; value: string }) => [s.key, s.value]));
   if (!sec.vapid_public || !sec.vapid_private) return false;
-  webpush.setVapidDetails("mailto:simonantoine53@gmail.com", sec.vapid_public, sec.vapid_private);
+  webpush.setVapidDetails("mailto:contact.rugbeo@gmail.com", sec.vapid_public, sec.vapid_private);
   return true;
 }
 

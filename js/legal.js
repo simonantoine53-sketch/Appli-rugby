@@ -5,7 +5,7 @@
 (function () {
   const LEGAL = {
     owner: 'Antoine Simon',            // responsable du traitement, éditeur et directeur de la publication
-    email: '',                         // adresse de contact dédiée (vide : le formulaire de l'appli sert de contact)
+    email: 'contact.rugbeo@gmail.com', // adresse de contact dédiée (vide : le formulaire de l'appli sert de contact)
     updated: '16 novembre 2026',
     version: '2026-11-16-1',
     changes: 'tu peux indiquer ta profession (facultatif), visible seulement par toi et le staff de ton équipe'   // résumé affiché aux comptes existants
