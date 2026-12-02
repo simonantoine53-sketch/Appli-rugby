@@ -64,15 +64,15 @@
     const name = input('text', p.display_name, { maxLength: 40, required: true, autocomplete: 'name' });
     form.appendChild(field('Nom affiché (prénom et nom)', name));
 
-    // Postes : choix multiple, 4 au plus
+    // Postes : choix multiple, 2 au plus
     const posBox = el('div', 'profile-field');
-    posBox.appendChild(el('span', 'profile-label', kid ? 'Ses postes (4 au plus)' : 'Tes postes (4 au plus)'));
+    posBox.appendChild(el('span', 'profile-label', kid ? 'Ses postes (2 au plus)' : 'Tes postes (2 au plus)'));
     const chips = el('div', 'day-chips poste-chips');
-    let positions = (p.positions || []).slice();
+    let positions = (p.positions || []).slice(0, 2);   // 2 postes au plus (les profils plus anciens en avaient jusqu'à 4)
     POSTES.forEach(po => {
       const l = el('label'); const c = el('input'); c.type = 'checkbox'; c.checked = positions.includes(po);
       c.onchange = () => {
-        if (c.checked && positions.length >= 4) { c.checked = false; E.toast('4 postes au maximum.'); return; }
+        if (c.checked && positions.length >= 2) { c.checked = false; E.toast('2 postes au maximum : décoche-en un d’abord.'); return; }
         positions = c.checked ? positions.concat(po) : positions.filter(x => x !== po);
       };
       l.append(c, el('span', '', esc(po))); chips.appendChild(l);
@@ -104,13 +104,13 @@
     birthBox.appendChild(clearBirth);
     const row2 = el('div', 'form-row two'); row2.append(field('Téléphone', phone), field('Date de naissance', birthBox));
     form.appendChild(row2);
+    // Profession, sous la date de naissance : pas pour un jeune géré par son parent
+    const job = input('text', v.job || '', { maxLength: 80, placeholder: 'Ex. infirmier de nuit, artisan, étudiant…' });
+    if (!kid) { form.appendChild(field('Profession', job)); form.appendChild(el('p', 'help', 'Facultatif : aide le staff à tenir compte de tes horaires.')); }
     const emName = input('text', v.emergency_name, { maxLength: 60, placeholder: 'Nom' });
     const emPhone = input('tel', v.emergency_phone, { maxLength: 30, placeholder: 'Téléphone' });
     const row3 = el('div', 'form-row two'); row3.append(field('Contact d’urgence', emName), field('Son téléphone', emPhone));
     form.appendChild(row3);
-    // Profession : pas pour un jeune géré par son parent
-    const job = input('text', v.job || '', { maxLength: 80, placeholder: 'Ex. infirmier de nuit, artisan, étudiant…' });
-    if (!kid) { form.appendChild(field('Profession', job)); form.appendChild(el('p', 'help', 'Facultatif : aide le staff à tenir compte de tes horaires.')); }
 
     const err = el('p', 'form-error');
     const save = el('button', 'btn primary wide', kid ? 'Enregistrer son profil' : 'Enregistrer mon profil'); save.type = 'submit';
@@ -126,7 +126,7 @@
         if (x >= min && x <= max) return x;
         skipped.push(`${label} (entre ${min} et ${max})`); return undefined;
       };
-      const patch = { display_name: name.value.trim().slice(0, 60) || p.display_name, avatar: photo || null, positions: positions.slice(0, 4), strong_foot: foot.value || null, bio: bio.value.trim().slice(0, 200) || null };
+      const patch = { display_name: name.value.trim().slice(0, 60) || p.display_name, avatar: photo || null, positions: positions.slice(0, 2), strong_foot: foot.value || null, bio: bio.value.trim().slice(0, 200) || null };
       [['jersey_number', num, 1, 99, 'numéro'], ['height_cm', height, 100, 230, 'taille'], ['weight_kg', weight, 30, 200, 'poids']].forEach(([k, inp, min, max, label]) => {
         const x = num2(inp, min, max, label); if (x !== undefined) patch[k] = x;
       });
