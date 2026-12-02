@@ -20,7 +20,7 @@ const LOGO = (() => {
   const coach = await t.open(view);
   await t.login(coach, 'coach@exemple.test');
   await t.go(coach, '#/team');
-  await coach.click('.page-tabs .tab:has-text("Présences")');
+  await coach.click('.page-tabs .tab:has-text("Stats")');
   t.check(await waitRaw(coach, 'Entraînements') && await coach.waitForSelector('.st-row:not(.st-th)', { timeout: 20000 }).then(() => true, () => false), 'staff : tableau des présences de l’équipe');
   const rows = await coach.$$eval('.st-row:not(.st-th)', r => r.length);
   t.check(rows === 20, `une ligne par joueur convoqué (${rows})`);
@@ -42,7 +42,7 @@ const LOGO = (() => {
   const player = await t.open(view);
   await t.login(player, 'joueur4@exemple.test');
   await t.go(player, '#/team');
-  await player.click('.page-tabs .tab:has-text("Présences")');
+  await player.click('.page-tabs .tab:has-text("Stats")');
   t.check(await waitRaw(player, 'Mes présences'), 'joueur : « Mes présences »');
   t.check(!await player.$('.st-table'), 'joueur : pas le tableau de toute l’équipe');
   await t.shot(player, `${view}-lot3-3-mes-presences`);

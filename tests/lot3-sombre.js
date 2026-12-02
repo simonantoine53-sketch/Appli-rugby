@@ -21,8 +21,8 @@ const MATCH = '30000000-0000-4000-8000-000000000002';
   for (const [h, n] of [['#/', 'accueil'], ['#/agenda', 'agenda'], ['#/agenda/' + MATCH, 'evenement'], ['#/agenda/' + MATCH + '/repondre', 'repondre'], ['#/compos/' + MATCH, 'compo'], ['#/strategies', 'strategies'], ['#/team', 'equipe'], ['#/account', 'compte']]) {
     await t.go(page, h); await page.waitForTimeout(2500); await t.shot(page, `${view}-sombre-${n}`);
   }
-  await page.click('.page-tabs .tab:has-text("Présences")').catch(() => {});
-  await t.go(page, '#/team'); await page.click('.page-tabs .tab:has-text("Présences")'); await page.waitForTimeout(2500); await t.shot(page, `${view}-sombre-presences`);
+  await page.click('.page-tabs .tab:has-text("Stats")').catch(() => {});
+  await t.go(page, '#/team'); await page.click('.page-tabs .tab:has-text("Stats")'); await page.waitForTimeout(2500); await t.shot(page, `${view}-sombre-presences`);
   // Réglage manuel : Clair puis Sombre, gardé après rechargement
   await t.go(page, '#/account');
   await page.click('[data-theme-set="light"]');

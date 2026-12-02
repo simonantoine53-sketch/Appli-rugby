@@ -193,6 +193,11 @@
       const st = await window.RugbyStats.memberBlock(A.team().id, userId);
       if (st) body.appendChild(st);
     }
+    // Stats de match de la saison (toute l'équipe les voit)
+    if (window.RugbyMatchStats && A.team()) {
+      const ms = await window.RugbyMatchStats.playerBlock(A.team().id, userId);
+      if (ms) body.appendChild(ms);
+    }
   }
 
   /** Photo réduite à 256 px (JPEG) pour rester légère. */

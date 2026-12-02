@@ -85,6 +85,8 @@
     };
     if (sel) sel.onchange = () => { sort = sel.value; track('stats_sort', { sort }); draw(); };
     draw();
+    // Stats de match de la saison, sous les présences
+    if (window.RugbyMatchStats) { const ms = await window.RugbyMatchStats.seasonBlock(teamId); if (ms && root.isConnected) root.appendChild(ms); }
   }
 
   /** Carte d'une personne : ses présences (fiche du membre, ou « Mes présences » d'un joueur). */

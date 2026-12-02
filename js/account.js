@@ -790,7 +790,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     // Onglets : Membres et Club pour tous ; les réglages de l'équipe pour le staff seulement
     // Présences : toute l'équipe pour le staff, ses propres chiffres pour un joueur (ou un parent pour son jeune)
     const plays = staff || S.team.role === 'player' || S.team.plays;
-    const tabList = [['members', 'Membres', pending]].concat(window.RugbyStats && plays ? [['stats', 'Présences', 0]] : [], staff ? [['settings', 'Réglages', 0]] : [], [['club', 'Club', 0]]);
+    const tabList = [['members', 'Membres', pending]].concat(window.RugbyStats && plays ? [['stats', 'Stats', 0]] : [], staff ? [['settings', 'Réglages', 0]] : [], [['club', 'Club', 0]]);
     if (!tabList.find(([id]) => id === teamTab)) teamTab = 'members';
     const tabs = el('div', 'tabs small page-tabs');
     tabList.forEach(([id, label, n]) => {

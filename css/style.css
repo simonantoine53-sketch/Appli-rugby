@@ -1773,3 +1773,50 @@ img, svg { -webkit-user-drag: none; }
 .club-home-when { font-weight: 700; min-width: 74px; text-transform: capitalize; color: var(--muted); font-size: 14px; }
 .club-home-what { min-width: 0; overflow-wrap: anywhere; }
 .club-home .club-more { align-self: flex-start; border: none; background: none; padding: 4px 0; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* ---------- Stats de match (js/matchstats.js) ---------- */
+.mstats-box { max-width: 1100px; width: 100%; }
+.mstats-box .modal-head { gap: 10px; }
+.mstats-box #mstats-state { margin-left: auto; }
+.mstats-body { display: flex; flex-direction: column; gap: 12px; }
+.mstats-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.mstats-summary div { background: var(--subtle); border-radius: 10px; padding: 8px 4px; text-align: center; display: flex; flex-direction: column; }
+.mstats-summary strong { font-size: 20px; }
+.mstats-summary span { font-size: 12px; color: var(--muted); }
+.mstats-help { margin: 0; }
+.mstats-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.mstats-actions .chip.on { background: var(--primary); border-color: var(--primary); color: var(--on-color); }
+.mstats-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.mstats-player { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.mstats-player:active { background: var(--primary-soft); }
+.mstats-pname { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; line-height: 1.2; }
+.mstats-count { font-weight: 800; font-size: 18px; color: var(--primary); min-width: 22px; text-align: right; }
+.mstats-num { display: inline-grid; place-items: center; min-width: 26px; height: 26px; border-radius: 8px; background: var(--subtle); font-weight: 800; font-size: 13px; margin-right: 6px; }
+.mstats-undo { align-self: flex-start; }
+.mstats-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 10px; }
+.mstats-table { border-collapse: collapse; font-size: 14px; min-width: 100%; background: var(--panel); }
+.mstats-table th, .mstats-table td { padding: 6px 6px; border-bottom: 1px solid var(--border); text-align: center; white-space: nowrap; }
+.mstats-table thead th { font-size: 12px; color: var(--muted); background: var(--panel); position: sticky; top: 0; }
+.mstats-table tbody th, .mstats-table tfoot th { text-align: left; font-weight: 700; }
+.mstats-sticky { position: sticky; left: 0; background: var(--panel); z-index: 1; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.mstats-table tfoot td, .mstats-table tfoot th { font-weight: 800; background: var(--subtle); }
+.mstats-table tfoot .mstats-sticky { background: var(--subtle); }
+.mstats-table input { width: 46px; padding: 4px; text-align: center; font: inherit; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); }
+.mstats-rate, .mstats-pts { font-weight: 700; }
+.mstats-me th, .mstats-me td { background: var(--primary-soft); }
+.mstats-phases { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.mstats-phase { border: 1.5px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.mstats-phase h4 { margin: 0; font-size: 16px; }
+.mstats-phase-row { display: flex; align-items: center; gap: 8px; }
+.mstats-phase-row span { flex: 1; }
+.mstats-phase-row strong { min-width: 28px; text-align: center; font-size: 18px; }
+.mstats-phase p { margin: 0; }
+.mstats-season { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 600px) {
+  .mstats-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mstats-summary div:nth-child(n+4) { display: none; }
+  .mstats-players { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mstats-actions { gap: 5px; }
+  .mstats-actions .chip { padding: 5px 9px; font-size: 14px; }
+  .mstats-player { min-height: 50px; }
+}

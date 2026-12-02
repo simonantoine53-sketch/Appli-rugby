@@ -319,6 +319,12 @@
     if (ev.notes) info.appendChild(el('p', 'ev-notes', linkify(ev.notes)));
     const tools = el('div', 'ev-tools');
     if (ev.kind === 'match' && window.RugbySheets) tools.appendChild(btn(staff ? 'Feuille de match' : 'Voir la compo', 'secondary small', () => E.go('compos', ev.id)));
+    // Stats du match : le staff les saisit (en direct ou après) ; les joueurs les voient une fois saisies
+    const MS = window.RugbyMatchStats;
+    if (ev.kind === 'match' && MS) {
+      const b = btn(staff ? 'Stats du match' : 'Voir les stats', 'secondary small', () => MS.open(ev));
+      if (staff) tools.appendChild(b); else MS.has(ev.id).then(ok => { if (ok) tools.insertBefore(b, tools.children[1] || null); });
+    }
     tools.appendChild(btn('Ajouter à mon agenda', 'outline small', () => downloadIcs(ev)));
     if (staff) {
       tools.appendChild(btn('Modifier', 'outline small', () => openForm(ev)));
