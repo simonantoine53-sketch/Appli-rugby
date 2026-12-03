@@ -6,9 +6,9 @@
   const LEGAL = {
     owner: 'Antoine Simon',            // responsable du traitement, éditeur et directeur de la publication
     email: 'contact.rugbeo@gmail.com', // adresse de contact dédiée (vide : le formulaire de l'appli sert de contact)
-    updated: '16 novembre 2026',
-    version: '2026-11-16-1',
-    changes: 'tu peux indiquer ta profession (facultatif), visible seulement par toi et le staff de ton équipe'   // résumé affiché aux comptes existants
+    updated: '3 décembre 2026',
+    version: '2026-12-03-1',
+    changes: 'le bureau et les coachs peuvent t’envoyer des messages (avec suivi de lecture et réponses privées), conservés 12 mois'   // résumé affiché aux comptes existants
 
   };
   const $ = s => document.querySelector(s);
@@ -42,7 +42,8 @@
           <tr><td><strong>Profil sportif</strong> (facultatif) : photo, postes, numéro, pied fort, taille, poids, présentation</td><td>Que vos coéquipiers et vos coachs vous reconnaissent, préparer les compositions</td><td>Votre consentement (vous choisissez de le remplir et pouvez l’effacer)</td></tr>
           <tr><td><strong>Infos privées</strong> (facultatif) : téléphone, date de naissance, contact d’urgence, profession</td><td>Que le staff de votre équipe puisse vous joindre, joindre un proche en cas d’urgence, et tenir compte de vos horaires de travail</td><td>Votre consentement</td></tr>
           <tr><td><strong>Vie d’équipe</strong> : stratégies, formations, commentaires, agenda, réponses aux convocations, feuilles de match, demandes d’adhésion, qui a ouvert une stratégie</td><td>Le cœur de l’appli : partager les stratégies, organiser les matchs et entraînements</td><td>Exécution du service (contrat)</td></tr>
-          <tr><td><strong>Notifications</strong> : adresse technique de votre appareil</td><td>Vous prévenir des convocations, compos, stratégies et demandes d’adhésion</td><td>Votre consentement (autorisation de l’appareil)</td></tr>
+          <tr><td><strong>Messages du bureau et des coachs</strong> : titre, texte, pièce jointe éventuelle (image ou PDF), date de lecture, « Bien reçu », réponses privées</td><td>Informer les membres du club et de l’équipe, savoir qui a lu, permettre une réponse à l’expéditeur</td><td>Exécution du service</td></tr>
+          <tr><td><strong>Notifications</strong> : adresse technique de votre appareil</td><td>Vous prévenir des convocations, compos, stratégies, messages et demandes d’adhésion</td><td>Votre consentement (autorisation de l’appareil)</td></tr>
           <tr><td><strong>Mesure d’audience anonyme</strong> : onglet ouvert, origine du clic (barre du bas, tuile, notification), téléphone ou ordinateur, appli installée ou non, <strong>sans aucun identifiant</strong> ; nombre de personnes actives par jour, semaine et mois</td><td>Savoir quelles parties de l’appli servent, sans savoir qui fait quoi</td><td>Intérêt légitime (mesure d’audience dispensée de consentement selon la CNIL) ; vous pouvez vous y opposer (onglet Cookies)</td></tr>
           <tr><td><strong>Date de votre dernière activité</strong></td><td>Compter les personnes actives (seuls des totaux sont gardés) et supprimer les comptes inutilisés depuis 3 ans</td><td>Intérêt légitime</td></tr>
           <tr><td><strong>Mesure d’usage détaillée</strong> : temps passé par onglet, fonctions utilisées (exports, relances, impressions…), liés à votre compte</td><td>Comprendre en détail ce qui sert et améliorer l’appli</td><td>Votre consentement (bandeau, modifiable à tout moment)</td></tr>
@@ -56,6 +57,7 @@
       <ul>
         <li><strong>Vos coéquipiers</strong> : votre nom, votre profil sportif, vos réponses aux convocations et ce que vous publiez dans l’équipe.</li>
         <li><strong>Le staff de votre équipe</strong> (coachs, admins) et <strong>la direction de votre club</strong> : en plus, vos infos privées et l’e-mail du parent pour les moins de 15 ans, pour les seuls besoins de l’équipe.</li>
+        <li><strong>Messages du bureau et des coachs</strong> : seuls les destinataires choisis à l’envoi les reçoivent. L’expéditeur, le staff de l’équipe (pour un message de coach) et la direction du club voient qui a lu et qui a confirmé. Une réponse n’est vue que par son auteur, l’expéditeur et le staff de l’équipe (pour un message de coach) ; jamais par les autres destinataires. Pour un jeune, les messages vont au parent qui gère son compte, et ses réponses sont aussi visibles par ce parent. Seuls la direction du club et les coachs de son équipe peuvent écrire à un jeune.</li>
         <li><strong>L’éditeur de l’appli</strong> : seulement pour la maintenance, le support et la sécurité.</li>
         <li><strong>Nos prestataires techniques</strong> (sous-traitants), qui agissent uniquement sur nos instructions :
           <ul>
@@ -76,6 +78,7 @@
       <ul>
         <li><strong>Compte, profil, contenu</strong> : tant que votre compte existe. Un compte sans connexion depuis <strong>3 ans</strong> est supprimé automatiquement.</li>
         <li><strong>Inscription jamais confirmée</strong> : supprimée après 24 heures.</li>
+        <li><strong>Messages du bureau et des coachs</strong>, avec leurs lectures, réponses et pièces jointes : supprimés <strong>12 mois</strong> après l’envoi (ou plus tôt si l’expéditeur les supprime).</li>
         <li><strong>Mesure d’usage détaillée</strong> : 13 mois. <strong>Compteurs anonymes</strong> : 25 mois.</li>
         <li><strong>Erreurs techniques</strong> : 6 mois. <strong>Essais de code d’invitation</strong> : 24 heures.</li>
         <li><strong>Vos messages</strong> : 2 ans, ou jusqu’à la suppression de votre compte.</li>
