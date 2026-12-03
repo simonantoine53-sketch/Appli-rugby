@@ -25,6 +25,24 @@ Les modèles sont vérifiés avec le moteur de Supabase (Go `html/template`) pou
 
 Ne pas modifier les morceaux `{{ … }}` : Supabase les remplit (`{{ .ConfirmationURL }}` = le lien).
 
-Couleurs : celles de `docs/charte-couleurs.md`, écrites en dur car les messageries ne lisent pas les variables CSS. Pas d’image dans les e-mails (souvent bloquées par les messageries) : le logo est un ballon 🏉 sur un carré blanc, en texte.
+Couleurs : celles de `docs/charte-couleurs.md`, écrites en dur car les messageries ne lisent pas les variables CSS. Pas d’image dans les e-mails (souvent bloquées par les messageries) : le logo (poteaux en H et ballon ovale) est dessiné en HTML.
 
-**Limite actuelle** : sans service d'envoi branché (SMTP), Supabase n'envoie qu'aux membres de l'équipe du projet Supabase et quelques e-mails par heure. Pour les vrais utilisateurs, il faudra un nom de domaine et un service d'envoi (par exemple Brevo), puis « Sender name : Rugbeo » dans Authentication → Emails → SMTP Settings, et mettre à jour `js/legal.js` (nouveau prestataire).
+Page pratique pour copier les 6 modèles (sujet, contenu, aperçu, suivi test / production) : https://claude.ai/artifact/UZz36o8hrJxPQBprfXnvVE
+
+## Envoi (SMTP) : Brevo, depuis le 3 décembre 2026
+
+Authentication → Emails → SMTP Settings (production, et la même chose sur la base de test) :
+
+| Champ | Valeur |
+|---|---|
+| Sender email | contact.rugbeo@gmail.com (déclaré comme expéditeur dans Brevo › Paramètres › Expéditeurs, domaine, IP) |
+| Sender name | Rugbeo |
+| Host | smtp-relay.brevo.com |
+| Port | 587 |
+| Username | la « Connexion » de Brevo › Paramètres › SMTP et API (`…@smtp-brevo.com`) |
+| Password | une clé SMTP Brevo (générée dans SMTP et API). Jamais dans le dépôt ni dans une conversation. |
+
+Ne pas remettre smtp.gmail.com : Gmail n'envoie qu'au nom du compte connecté et limite les envois.
+Une erreur d'envoi (« Error sending recovery email ») se lit dans les journaux Auth de Supabase (code 535 = identifiant ou clé refusés).
+
+**À faire plus tard** : un nom de domaine (rugbeo.fr) authentifié dans Brevo (enregistrements DNS Brevo, DKIM, DMARC) et une adresse contact@rugbeo.fr, pour que les e-mails n'arrivent pas en spam.
