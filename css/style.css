@@ -1891,7 +1891,9 @@ img, svg { -webkit-user-drag: none; }
 .msg-pick.hidden, .msg-pick-holder.hidden, .msg-groups.hidden, .day-chips.hidden { display: none; }
 .msg-search { font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); width: 100%; }
 .msg-pick-list { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; }
-.msg-pick-list label { padding: 6px 2px; }
+.msg-pick-list label { padding: 6px 2px; flex-shrink: 0; min-height: 0; }
+.msg-pick-list label[hidden] { display: none; }
+.msg-pick-list input[type=checkbox] { width: auto; height: auto; padding: 0; margin: 0; }
 .msg-groups { display: flex; flex-direction: column; gap: 6px; }
 /* Fenêtres longues (message, événement du club) : elles défilent */
 #modal-message .modal-box, #modal-club-event .modal-box { max-height: 94%; overflow-y: auto; }

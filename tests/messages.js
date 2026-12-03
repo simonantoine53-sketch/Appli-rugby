@@ -8,7 +8,7 @@ const { harness } = require('./lib');
 const t = harness();
 const view = process.argv[2] || 'telephone';
 const TAG = Date.now().toString().slice(-4);
-const T_CLUB = 'Changement de terrain ' + TAG, T_COACH = 'Rdv vestiaire ' + TAG;
+const T_CLUB = 'Changement de terrain ' + TAG, T_COACH = 'Rdv vestiaire ' + TAG, T_PICK = 'Réunion parents ' + TAG;
 const J1 = '10000000-0000-4000-8000-000000000101', J2 = '10000000-0000-4000-8000-000000000102';
 // Petite image PNG (carré vert) pour la pièce jointe
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR4nGNk+M9AEmAiTfmoBhwaGBgYAP4AAx/K0bF2AAAAAElFTkSuQmCC', 'base64');
@@ -20,7 +20,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR
     t.login(pres, 'presidente@exemple.test'), t.login(coach, 'coach@exemple.test'), t.login(j1, 'joueur@exemple.test'),
     t.login(j2, 'joueur2@exemple.test'), t.login(j3, 'joueur3@exemple.test'), t.login(parent, 'parent@exemple.test')
   ]);
-  const openMsgs = async p => { await t.go(p, '#/messages'); await p.waitForTimeout(2500); };
+  const openMsgs = async p => { await t.go(p, '#/agenda'); await t.go(p, '#/messages'); await p.waitForTimeout(2500); };
   const rowOf = (p, title) => p.locator(`.msg-row:has-text("${title}")`).first();
 
   // 1. Présidente : message au nom du club, à tout le club
@@ -111,7 +111,37 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR
   await t.go(j1, '#/agenda'); await t.go(j1, '#/'); await j1.waitForTimeout(3500);
   t.check(await j1.isVisible(`.msg-pinned:has-text("${T_CLUB}")`), 'joueur : le message épinglé reste sur l’accueil');
 
+  // 9. Bureau : des personnes précises (recherche, cases à cocher) ; la fenêtre défile
+  await openMsgs(pres);
+  await pres.click('button:has-text("+ Nouveau message")');
+  await pres.waitForSelector('#modal-message:not(.hidden) #msg-choose');
+  t.check(await pres.$eval('#modal-message .modal-box', b => getComputedStyle(b).overflowY === 'auto' && b.scrollHeight > b.clientHeight), 'la fenêtre « Nouveau message » défile');
+  await pres.check('#msg-choose');
+  await pres.waitForSelector('.msg-search');
+  await pres.fill('.msg-search', 'garnier');
+  const shown = await pres.$$eval('.msg-pick-list label', ls => ls.filter(l => !l.hidden).map(l => l.innerText.trim()));
+  t.check(shown.length >= 1 && shown.every(n => /garnier/i.test(n)), `recherche : seulement les noms trouvés (${shown.join(' / ')})`);
+  await pres.locator('.msg-pick-list label:not([hidden])').first().locator('input').check();
+  await pres.fill('.msg-search', 'joueur3');
+  await pres.fill('.msg-search', '');
+  const j3name = await j3.evaluate(() => window.RugbyAccount.profile().display_name);
+  await pres.fill('.msg-search', j3name.split(' ')[0]);
+  await pres.locator(`.msg-pick-list label:not([hidden]):has-text("${j3name}") input`).check();
+  t.check(/2 personnes choisies/.test(await pres.textContent('.msg-count')), 'compteur « 2 personnes choisies »');
+  await pres.fill('#msg-title', T_PICK);
+  await t.shot(pres, `${view}-messages-5-choix`);
+  await pres.click('#msg-form button[type=submit]');
+  t.check(await t.waitText(pres, 'Message envoyé à 2 personnes', 10000), 'bureau : envoyé aux 2 personnes choisies');
+  await openMsgs(j3);
+  t.check(await rowOf(j3, T_PICK).isVisible(), 'la personne choisie reçoit le message');
+  await openMsgs(j2);
+  t.check(!(await rowOf(j2, T_PICK).isVisible()), 'une personne non choisie ne le reçoit pas');
+
   // Ménage
+  await openMsgs(pres); await pres.click('.tabs .tab:has-text("Envoyés")'); await pres.waitForTimeout(2500);
+  await rowOf(pres, T_PICK).click(); await pres.waitForSelector('.msg-stats', { timeout: 10000 });
+  await pres.click('.msg-actions button:has-text("Supprimer")'); await pres.click('.dialog-modal .dialog-ok');
+  await pres.waitForTimeout(1500);
   await openMsgs(pres); await pres.click('.tabs .tab:has-text("Envoyés")'); await pres.waitForTimeout(2500);
   await rowOf(pres, T_CLUB).click(); await pres.waitForSelector('.msg-stats', { timeout: 10000 });
   await pres.click('.msg-actions button:has-text("Supprimer")'); await pres.click('.dialog-modal .dialog-ok');
