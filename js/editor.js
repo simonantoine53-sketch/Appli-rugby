@@ -1184,30 +1184,30 @@
 
   /* ---------- Navigation ---------- */
   // Pages de l'appli (en-tête et barre de navigation communs) ; l'éditeur et le partage public ont leur propre écran.
-  const HUB_VIEWS = ['home', 'strats', 'agenda', 'compos', 'soon', 'team', 'account', 'admin'];
-  const ROUTES = { home: '#/', strats: '#/strategies', agenda: '#/agenda', compos: '#/compos', team: '#/team', account: '#/account', admin: '#/admin', editor: '#/editor' };
+  const HUB_VIEWS = ['home', 'strats', 'agenda', 'compos', 'messages', 'soon', 'team', 'account', 'admin'];
+  const ROUTES = { home: '#/', strats: '#/strategies', agenda: '#/agenda', compos: '#/compos', messages: '#/messages', team: '#/team', account: '#/account', admin: '#/admin', editor: '#/editor' };
   function currentView() {
     const h = location.hash;
     if (h.startsWith('#/editor')) return 'editor';
     if (h.startsWith('#/s/')) return 'share';
     if (h.startsWith('#/d/')) return 'open';
     const k = h.replace(/^#\/?/, '').split(/[/?&]/)[0];
-    return { strategies: 'strats', agenda: 'agenda', compos: 'compos', soon: 'soon', team: 'team', account: 'account', admin: 'admin' }[k] || 'home';
+    return { strategies: 'strats', agenda: 'agenda', compos: 'compos', messages: 'messages', soon: 'soon', team: 'team', account: 'account', admin: 'admin' }[k] || 'home';
   }
   const shareToken = () => location.hash.startsWith('#/s/') ? location.hash.slice(4).split(/[?&]/)[0] : '';
   /** go('soon', 'seances') ouvre la page d'une fonctionnalité à venir ; go('agenda', id) le détail d'un événement. */
-  function go(view, arg) { const h = view === 'soon' ? '#/soon/' + (arg || '') : (view === 'agenda' || view === 'compos') && arg ? `#/${view}/${arg}` : ROUTES[view] || '#/'; if (location.hash === h) showView(view); else location.hash = h; }
+  function go(view, arg) { const h = view === 'soon' ? '#/soon/' + (arg || '') : (view === 'agenda' || view === 'compos' || view === 'messages') && arg ? `#/${view}/${arg}` : ROUTES[view] || '#/'; if (location.hash === h) showView(view); else location.hash = h; }
   function showView(view) {
     const acc = window.RugbyAccount;
     const active = acc && acc.isActive();
     const waiting = active && !acc.isReady();   // session pas encore connue : on affiche l'accueil sans changer l'URL
-    if (['team', 'account', 'admin', 'compos'].includes(view) && !(active && acc.isLoggedIn())) { view = 'home'; if (active && !waiting) acc.openAuth(); }
+    if (['team', 'account', 'admin', 'compos', 'messages'].includes(view) && !(active && acc.isLoggedIn())) { view = 'home'; if (active && !waiting) acc.openAuth(); }
     if (view === 'admin' && !(active && acc.isSuper())) view = 'home';
     if (view === 'open') { view = 'strats'; if (active && !waiting && acc.openById) acc.openById(location.hash.slice(4).split(/[?&]/)[0]); }
-    ['home', 'strats', 'agenda', 'compos', 'soon', 'team', 'account', 'admin', 'editor', 'share'].forEach(v => $('#view-' + v).classList.toggle('hidden', v !== view));
+    ['home', 'strats', 'agenda', 'compos', 'messages', 'soon', 'team', 'account', 'admin', 'editor', 'share'].forEach(v => $('#view-' + v).classList.toggle('hidden', v !== view));
     // Titre de l'onglet du navigateur : la page, puis l'équipe (repère pour les lecteurs d'écran et l'historique)
     const team = active && acc.team && acc.team();
-    const PAGE = { home: 'Accueil', strats: 'Stratégies', agenda: 'Agenda', compos: 'Compos', soon: 'Bientôt', team: 'Équipe', account: 'Compte', admin: 'Back-office', editor: 'Éditeur', share: 'Stratégie partagée' };
+    const PAGE = { home: 'Accueil', strats: 'Stratégies', agenda: 'Agenda', compos: 'Compos', messages: 'Messages', soon: 'Bientôt', team: 'Équipe', account: 'Compte', admin: 'Back-office', editor: 'Éditeur', share: 'Stratégie partagée' };
     document.title = [PAGE[view], team && team.name, 'Rugbeo'].filter(Boolean).join(' – ');
     const hub = HUB_VIEWS.includes(view);
     $('#hub-bar').classList.toggle('hidden', !hub); $('#app-nav').classList.toggle('hidden', !hub);

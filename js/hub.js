@@ -26,6 +26,7 @@
     compos: '<rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="8" r="1.6" fill="currentColor"/><circle cx="8" cy="13" r="1.6" fill="currentColor"/><circle cx="16" cy="13" r="1.6" fill="currentColor"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/>',
     invite: '<circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 20c0-4 3-6.5 7-6.5 2 0 3.6.6 4.8 1.6M18 13v8M14 17h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
   };
+  ICON.messages = '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 7l9 6 9-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>';
   const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
   /* ---------- Fonctionnalités à venir ---------- */
@@ -263,8 +264,9 @@
     slot.appendChild(el('div', 'todo-card loading', '<div class="todo-head">À faire cette semaine</div><div class="skel-line"></div><div class="skel-line short"></div><span class="sr-only">Chargement…</span>'));
     let d;
     try {
-      const [hd, ag, sh] = await Promise.all([A.homeData(), AG() ? AG().upcoming(team).catch(() => null) : null, SH() ? SH().upcoming(team).catch(() => null) : null]);
-      d = hd; if (d) { d.agenda = ag || { events: [], total: 0 }; d.sheets = sh || []; }
+      const MS = window.RugbyMessages;
+      const [hd, ag, sh, msgs] = await Promise.all([A.homeData(), AG() ? AG().upcoming(team).catch(() => null) : null, SH() ? SH().upcoming(team).catch(() => null) : null, MS ? MS.inbox(team).catch(() => null) : null]);
+      d = hd; if (d) { d.agenda = ag || { events: [], total: 0 }; d.sheets = sh || []; d.messages = msgs || { unread: [], pinned: [], count: 0 }; }
     } catch (e) { d = null; }
     if (my !== seq) return;
     data = d; renderChrome();
@@ -276,6 +278,14 @@
     if (staff && !team.notMember && !team.superadmin) { const ob = onboarding(d, notifOn); if (ob) slot.appendChild(ob); }
     slot.appendChild(todo(d, notifOn, staff));
     kidsNudge(slot, team, my);
+    // Messages épinglés (déjà lus, pas encore expirés) : restent visibles sur l'accueil
+    const pinned = (d.messages && d.messages.pinned) || [];
+    if (pinned.length) {
+      const pc = el('div', 'home-card msg-pinned');
+      pc.appendChild(el('div', 'todo-head', 'Épinglé'));
+      pinned.slice(0, 3).forEach(m => { const r = el('button', 'msg-pin-row'); r.type = 'button'; r.innerHTML = `<strong>${esc(m.title)}</strong><small>${esc(m.body.slice(0, 90))}</small>`; r.onclick = () => E.go('messages', m.id); pc.appendChild(r); });
+      slot.appendChild(pc);
+    }
     slot.appendChild(tiles(d, staff));
     // Vie du club : ce qui se passe ce week-end dans les autres équipes et au club, juste sous les tuiles
     if (team.club_id && !team.notMember && window.RugbyClub) window.RugbyClub.homeCard(team).then(card => {
@@ -335,6 +345,10 @@
     const go = (item, fn) => () => { track('home_action', { item }); fn(); };
     const ag = d.agenda || { events: [], total: 0 };
     const soon = Date.now() + 7 * 864e5;
+    // Messages du bureau et des coachs non lus : en premier
+    const msgs = (d.messages && d.messages.unread) || [];
+    msgs.slice(0, 2).forEach(m => items.push({ text: `${m.me && m.me.for_kid ? 'Message pour votre jeune' : 'Message'} : <strong>${esc(m.title)}</strong>`, action: 'Lire', primary: true, fn: go('message', () => E.go('messages', m.id)) }));
+    if (msgs.length > 2) items.push({ text: `<strong>${msgs.length - 2} autre${msgs.length > 3 ? 's' : ''} message${msgs.length > 3 ? 's' : ''}</strong> non lu${msgs.length > 3 ? 's' : ''}`, action: 'Voir', primary: true, fn: go('messages', () => E.go('messages')) });
     // Mes convocations sans réponse (joueur, ou coach / admin qui joue aussi) : réponse directe depuis l'accueil
     const rsvpItems = () => ag.events.filter(ev => ev.convoked && !ev.mine).forEach(ev => items.push({
       text: `${esc(AG().short(ev))} à ${AG().time(ev.starts_at)} : <strong>tu seras là ?</strong>`,
@@ -389,6 +403,7 @@
       tile('strats', 'Stratégies', d.published.length ? plural(d.published.length, 'publiée', 'publiées') : 'Aucune publiée pour l’instant', () => E.go('strats'));
       tile('team', 'Équipe', plural(d.members, 'membre', 'membres') + (d.pending ? ` · ${d.pending} en attente` : ''), () => E.go('team'), { badge: d.pending });
       tile('invite', 'Inviter', 'Joueurs, coachs, membres du club', () => A.shareCode());
+      tile('messages', 'Messages', d.messages && d.messages.count ? plural(d.messages.count, 'non lu', 'non lus') : 'Informer l’équipe ou le club', () => E.go('messages'), { badge: d.messages && d.messages.count });
       tile('agenda', 'Agenda', nextLabel(d), () => E.go('agenda'));
       tile('seances', 'Séances', 'Préparer l’entraînement', () => E.go('soon', 'seances'), { soon: true });
       tile('compos', 'Compos', sheetLabel(d), () => E.go('compos'));
@@ -397,6 +412,7 @@
       tile('team', 'Équipe', plural(d.members, 'membre', 'membres'), () => E.go('team'));
       tile('agenda', 'Agenda', nextLabel(d), () => E.go('agenda'), { badge: d.agenda.events.filter(e => e.convoked && !e.mine).length });
       // Un joueur peut inviter un coéquipier : le coach valide toujours son arrivée
+      tile('messages', 'Messages', d.messages && d.messages.count ? plural(d.messages.count, 'non lu', 'non lus') : 'Du bureau et des coachs', () => E.go('messages'), { badge: d.messages && d.messages.count });
       if (!(A.team() || {}).notMember) tile('invite', 'Inviter', 'Un coéquipier : le coach valide son arrivée', () => A.shareCode());
       if ((d.sheets || []).some(m => m.sheet === 'published')) tile('compos', 'Compos', sheetLabel(d), () => E.go('compos'));
     }
@@ -425,6 +441,7 @@
     renderChrome();
     if (v === 'home') renderHome();
     else if (v === 'compos') { if (SH()) SH().render($('#hub-compos'), location.hash.split('/')[2] || ''); }
+    else if (v === 'messages') { if (window.RugbyMessages) window.RugbyMessages.render($('#hub-messages'), (location.hash.split('/')[2] || '').split('?')[0]); }
     else if (v === 'agenda') { if (AG()) AG().render($('#hub-agenda'), (location.hash.split('/')[2] || '').split('?')[0], location.hash.split('/')[3] === 'repondre'); else renderSoon('agenda', '#hub-agenda'); }
     else if (v === 'soon') renderSoon(location.hash.split('/')[2] || 'agenda', '#hub-soon');
     else if (v === 'account' && active) A.renderAccountPage();

@@ -50,9 +50,19 @@
   /** Préférence personnelle : rappel la veille (pour mes jeunes aussi, puisque leurs notifications arrivent chez moi). */
   async function renderReminders() {
     const row = $('#reminders-row'), box = $('#reminders-on');
-    const { data, error } = await sb.from('profile_private').select('reminders_off').eq('user_id', A.authUser().id).maybeSingle();
+    const { data, error } = await sb.from('profile_private').select('reminders_off, messages_off').eq('user_id', A.authUser().id).maybeSingle();
     row.classList.toggle('hidden', !!error);
+    $('#msgnotif-row').classList.toggle('hidden', !!error);
     if (error) return;
+    // Notifications des messages du bureau et des coachs
+    const mbox = $('#msgnotif-on');
+    mbox.checked = !(data && data.messages_off);
+    mbox.onchange = async () => {
+      const { error: e } = await sb.from('profile_private').upsert({ user_id: A.authUser().id, messages_off: !mbox.checked });
+      if (e) { mbox.checked = !mbox.checked; return E.toast(errMsg(e)); }
+      track('messages_pref', { on: mbox.checked });
+      E.toast(mbox.checked ? 'Notifications des messages activées.' : 'Plus de notification pour les messages (ils restent dans Messages).');
+    };
     box.checked = !(data && data.reminders_off);
     $('#reminders-help').textContent = A.kids().length ? 'Pour vous et vos jeunes. Le staff choisit l’heure.' : 'Le staff de l’équipe choisit l’heure.';
     box.onchange = async () => {

@@ -44,6 +44,7 @@ Deno.serve(async (req) => {
       actor = as_user;
     }
     if (kind === "join_request" || kind === "join_accepted") return await joinPush(admin, actor, team_id, user_id, kind);
+    if (kind === "message_new" || kind === "message_reminder" || kind === "message_reply") return await messagePush(admin, user.id, kind, body.message_id, body.reply_id);
     if (["event_new", "event_reminder", "event_cancelled", "event_updated", "sheet_published"].includes(kind)) {
       const ids = Array.isArray(event_ids) ? [...new Set(event_ids as string[])].slice(0, 100) : [];
       if (ids.length > 1 && kind !== "event_reminder" && kind !== "sheet_published") return await eventsPush(admin, user.id, ids, kind);
@@ -270,6 +271,62 @@ async function joinPush(admin: Admin, senderId: string, teamId: string, userId: 
   if (!recipients.length) return json({ sent: 0, recipients: 0 });
   if (!(await setVapid(admin))) return json({ error: "clés VAPID absentes" }, 500);
   return json(await send(admin, recipients, payload));
+}
+
+/* ---------- Messages du bureau et des coachs ---------- */
+
+/** Nouveau message (à tous les destinataires), relance (à ceux qui ne l'ont pas lu), réponse (à l'autre côté du fil).
+    Les personnes qui ont coupé les notifications des messages (profile_private.messages_off) ne reçoivent rien. */
+async function messagePush(admin: Admin, senderId: string, kind: string, messageId?: string, replyId?: string) {
+  let msgId = messageId, recipients: string[] = [], thread: string | null = null, authorId = senderId;
+  if (kind === "message_reply") {
+    if (!replyId) return json({ error: "paramètres invalides" }, 400);
+    const { data: r } = await admin.from("message_replies").select("message_id, thread_user, author_id").eq("id", replyId).maybeSingle();
+    if (!r || r.author_id !== senderId) return json({ error: "réponse introuvable" }, 404);
+    msgId = r.message_id; thread = r.thread_user;
+  }
+  if (!msgId) return json({ error: "paramètres invalides" }, 400);
+  const { data: m } = await admin.from("messages").select("id, club_id, team_id, sender_id, as_club, title").eq("id", msgId).maybeSingle();
+  if (!m) return json({ error: "message introuvable" }, 404);
+  const teamStaff = async () => m.team_id
+    ? ((await admin.from("team_members").select("user_id").eq("team_id", m.team_id).eq("status", "active").in("role", ["coach", "admin"])).data || []).map((x: { user_id: string }) => x.user_id)
+    : [];
+  if (kind === "message_new" || kind === "message_reminder") {
+    // Envoi : l'expéditeur ; relance : l'expéditeur, le staff de l'équipe ou le bureau du club
+    let allowed = m.sender_id === senderId;
+    if (!allowed && kind === "message_reminder") {
+      const { data: head } = await admin.from("club_members").select("role").eq("club_id", m.club_id).eq("user_id", senderId).eq("role", "responsable").maybeSingle();
+      const { data: prof } = await admin.from("profiles").select("is_superadmin").eq("id", senderId).maybeSingle();
+      allowed = !!head || !!prof?.is_superadmin || (await teamStaff()).includes(senderId);
+    }
+    if (!allowed) return json({ error: "action non autorisée" }, 403);
+    let q = admin.from("message_recipients").select("user_id").eq("message_id", m.id);
+    if (kind === "message_reminder") q = q.is("read_at", null);
+    recipients = ((await q).data || []).map((x: { user_id: string }) => x.user_id);
+  } else {
+    // Réponse d'un destinataire : à l'expéditeur et au staff de l'équipe ; réponse de l'expéditeur ou du staff : au destinataire du fil
+    recipients = authorId === thread ? [m.sender_id, ...(await teamStaff())].filter(Boolean) : [thread!];
+  }
+  recipients = [...new Set(recipients)].filter((id) => id && id !== senderId);
+  if (!recipients.length) return json({ sent: 0, recipients: 0 });
+  const { data: off } = await admin.from("profile_private").select("user_id").eq("messages_off", true).in("user_id", recipients);
+  const muted = new Set((off || []).map((o: { user_id: string }) => o.user_id));
+  recipients = recipients.filter((id) => !muted.has(id));
+  if (!recipients.length) return json({ sent: 0, recipients: 0 });
+  if (!(await setVapid(admin))) return json({ error: "clés VAPID absentes" }, 500);
+  const [{ data: club }, { data: team }, { data: who }] = await Promise.all([
+    admin.from("clubs").select("name").eq("id", m.club_id).maybeSingle(),
+    m.team_id ? admin.from("teams").select("name").eq("id", m.team_id).maybeSingle() : Promise.resolve({ data: null }),
+    admin.from("profiles").select("display_name").eq("id", senderId).maybeSingle(),
+  ]);
+  const from = m.as_club && kind !== "message_reply" ? `Bureau · ${club?.name || "club"}` : `${who?.display_name || "Un membre"}${team?.name ? " · " + team.name : ""}`;
+  const payload = JSON.stringify({
+    title: kind === "message_reply" ? `Réponse · ${m.title}` : kind === "message_reminder" ? `À lire · ${m.title}` : `Message · ${m.title}`,
+    body: kind === "message_reply" ? `${who?.display_name || "Quelqu'un"} a répondu à « ${m.title} ».` : `${from} : « ${m.title} »`,
+    url: `#/messages/${m.id}`,
+    tag: `message-${m.id}${kind === "message_reply" ? "-r" : ""}`,
+  });
+  return json(await send(admin, recipients, payload, senderId));
 }
 
 /* ---------- Réponse depuis la notification ---------- */
