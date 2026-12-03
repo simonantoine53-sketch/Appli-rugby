@@ -259,8 +259,8 @@
           const { data } = await sb.from('team_members').select('user_id, role, plays, profiles!team_members_user_profile_fk(display_name)').eq('team_id', team.id).eq('status', 'active');
           const members = (data || []).map(x => ({ id: x.user_id, name: (x.profiles && x.profiles.display_name) || 'Membre', role: x.role })).sort((a, b) => a.name.localeCompare(b.name));
           const all = el('label', 'check'); all.innerHTML = `<input type="checkbox" id="msg-all" checked> Toute l’équipe (${members.length})`; who.appendChild(all);
-          const pick = el('div', 'msg-pick hidden');
-          members.forEach(p => { const l = el('label', 'check'); l.innerHTML = `<input type="checkbox" name="msg-member" value="${esc(p.id)}"> ${esc(p.name)}${p.role !== 'player' ? ' <small class="muted">staff</small>' : ''}`; pick.appendChild(l); });
+          const pick = picker(members.map(p => ({ id: p.id, name: p.name, sub: p.role !== 'player' ? 'staff' : '' })));
+          pick.classList.add('hidden');
           who.appendChild(pick);
           all.querySelector('input').onchange = e => pick.classList.toggle('hidden', e.target.checked);
         } else {
@@ -272,8 +272,23 @@
           who.appendChild(chips);
           const pubs = el('div', 'day-chips'); pubs.setAttribute('role', 'group'); pubs.setAttribute('aria-label', 'Publics');
           pubs.innerHTML = PUBLICS.map(([v, l]) => `<label><input type="checkbox" name="msg-public" value="${v}"><span>${l}</span></label>`).join('');
-          who.appendChild(el('span', 'muted small', 'Et seulement ces publics (facultatif, cumulables) :'));
-          who.appendChild(pubs);
+          const groups = el('div', 'msg-groups');
+          groups.appendChild(el('span', 'muted small', 'Et seulement ces publics (facultatif, cumulables) :'));
+          groups.appendChild(pubs);
+          who.appendChild(groups);
+          // Ou des personnes précises du club (cases à cocher, recherche)
+          const choose = el('label', 'check'); choose.innerHTML = '<input type="checkbox" id="msg-choose"> Choisir des personnes précises';
+          who.appendChild(choose);
+          const holder = el('div', 'msg-pick-holder hidden'); who.appendChild(holder);
+          choose.querySelector('input').onchange = async e => {
+            const on = e.target.checked;
+            chips.classList.toggle('hidden', on); groups.classList.toggle('hidden', on); holder.classList.toggle('hidden', !on);
+            if (on && !holder.firstChild) {
+              holder.appendChild(el('p', 'muted small', 'Chargement des membres du club…'));
+              const { data, error } = await sb.rpc('club_people', { p_club: team.club_id });
+              holder.replaceChildren(error ? el('p', 'form-error', A.errMsg(error)) : picker((data || []).map(p => ({ id: p.user_id, name: p.display_name, sub: [p.kind === 'joueur' ? '' : p.kind, p.teams].filter(Boolean).join(' · ') }))));
+            }
+          };
           const allBox = chips.querySelector('input[value="all"]');
           chips.querySelectorAll('input').forEach(c => c.addEventListener('change', () => {
             if (c === allBox && c.checked) chips.querySelectorAll('input:not([value="all"])').forEach(x => { x.checked = false; });
@@ -335,10 +350,15 @@
           if (as === 'team') {
             if (!form.querySelector('#msg-all').checked) { members = [...form.querySelectorAll('input[name="msg-member"]:checked')].map(c => c.value); if (!members.length) throw new Error('Choisis au moins un destinataire.'); }
           } else {
-            const t = [...form.querySelectorAll('input[name="msg-team"]:checked')].map(c => c.value).filter(v => v !== 'all');
-            teams = t.length ? t : null;
-            const p = [...form.querySelectorAll('input[name="msg-public"]:checked')].map(c => c.value);
-            publics = p.length ? p : null;
+            if (form.querySelector('#msg-choose') && form.querySelector('#msg-choose').checked) {
+              members = [...form.querySelectorAll('input[name="msg-member"]:checked')].map(c => c.value);
+              if (!members.length) throw new Error('Coche au moins une personne.');
+            } else {
+              const t = [...form.querySelectorAll('input[name="msg-team"]:checked')].map(c => c.value).filter(v => v !== 'all');
+              teams = t.length ? t : null;
+              const p = [...form.querySelectorAll('input[name="msg-public"]:checked')].map(c => c.value);
+              publics = p.length ? p : null;
+            }
           }
           // Pièce jointe : déposée dans son dossier avant l'envoi
           let path = null;
@@ -364,6 +384,23 @@
       finally { submit.disabled = false; }
     };
     E.openModal('modal-message');
+  }
+  /** Liste de personnes à cocher, avec recherche et compteur ; cases name="msg-member". */
+  function picker(people) {
+    const box = el('div', 'msg-pick');
+    const search = el('input'); search.type = 'search'; search.placeholder = 'Rechercher un nom…'; search.className = 'msg-search'; search.setAttribute('aria-label', 'Rechercher un membre');
+    const count = el('span', 'muted small msg-count', '0 personne choisie');
+    const list = el('div', 'msg-pick-list');
+    people.forEach(p => {
+      const l = el('label', 'check'); l.dataset.q = (p.name + ' ' + (p.sub || '')).toLowerCase();
+      l.innerHTML = `<input type="checkbox" name="msg-member" value="${esc(p.id)}"> <span>${esc(p.name)}${p.sub ? ` <small class="muted">${esc(p.sub)}</small>` : ''}</span>`;
+      list.appendChild(l);
+    });
+    const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    search.oninput = () => { const q = norm(search.value.trim()); list.querySelectorAll('label').forEach(l => { l.hidden = !!q && !norm(l.dataset.q).includes(q); }); };
+    list.onchange = () => { const n = list.querySelectorAll('input:checked').length; count.textContent = `${n} personne${n > 1 ? 's' : ''} choisie${n > 1 ? 's' : ''}`; };
+    box.append(search, count, list);
+    return box;
   }
   /** Photo trop lourde : réduite à 1600 px de large, en JPEG. */
   function shrink(f) {

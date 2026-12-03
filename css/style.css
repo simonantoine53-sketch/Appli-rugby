@@ -1887,8 +1887,14 @@ img, svg { -webkit-user-drag: none; }
 .msg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .msg-form .day-chips { flex-wrap: wrap; }
 .msg-who-box { display: flex; flex-direction: column; gap: 6px; }
-.msg-pick { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
-.msg-pick.hidden { display: none; }
+.msg-pick { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+.msg-pick.hidden, .msg-pick-holder.hidden, .msg-groups.hidden, .day-chips.hidden { display: none; }
+.msg-search { font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); width: 100%; }
+.msg-pick-list { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; }
+.msg-pick-list label { padding: 6px 2px; }
+.msg-groups { display: flex; flex-direction: column; gap: 6px; }
+/* Fenêtres longues (message, événement du club) : elles défilent */
+#modal-message .modal-box, #modal-club-event .modal-box { max-height: 94%; overflow-y: auto; }
 .msg-opts { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .msg-opts legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
 .msg-exp { display: flex; flex-direction: column; gap: 4px; }
