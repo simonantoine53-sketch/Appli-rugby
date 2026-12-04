@@ -191,7 +191,7 @@
   let tab = 'overview';
   let seq = 0;
   const cache = {};
-  const TABS = [['overview', 'Vue d’ensemble'], ['feedback', 'Retours'], ['clubs', 'Clubs'], ['teams', 'Équipes'], ['users', 'Comptes'], ['drawings', 'Stratégies'], ['requests', 'Demandes'], ['errors', 'Erreurs'], ['announce', 'Annonces & options']];
+  const TABS = [['overview', 'Vue d’ensemble'], ['feedback', 'Retours'], ['clubs', 'Clubs'], ['teams', 'Équipes'], ['users', 'Comptes'], ['drawings', 'Stratégies'], ['requests', 'Demandes'], ['reports', 'Signalements'], ['errors', 'Erreurs'], ['announce', 'Annonces & options']];
 
   async function render() {
     const root = $('#admin-page'); if (!root) return;
@@ -211,7 +211,7 @@
     root.appendChild(body);
     body.appendChild(el('p', 'muted', 'Chargement…'));
     try {
-      const fn = { overview: renderOverview, feedback: renderFeedback, clubs: renderClubs, teams: renderTeams, users: renderUsers, drawings: renderDrawings, requests: renderRequests, errors: renderErrors, announce: renderAnnounce }[tab];
+      const fn = { overview: renderOverview, feedback: renderFeedback, clubs: renderClubs, teams: renderTeams, users: renderUsers, drawings: renderDrawings, requests: renderRequests, reports: renderReports, errors: renderErrors, announce: renderAnnounce }[tab];
       const content = await fn();
       if (my !== seq) return;
       body.replaceChildren(...[].concat(content));
@@ -643,6 +643,12 @@
   }
 
   /* --- Erreurs --- */
+  /* --- Signalements des discussions entre joueurs (tous les clubs) --- */
+  async function renderReports() {
+    const box = el('div');
+    if (window.RugbyChat) await window.RugbyChat.adminSection(box);
+    return box;
+  }
   async function renderErrors() {
     const rows = must(await sb.from('client_errors').select('id, message, stack, url, build, user_agent, created_at, user:profiles(display_name)').order('created_at', { ascending: false }).limit(200));
     const out = [];

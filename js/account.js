@@ -899,6 +899,9 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     // Partenaires du club (gérés par le bureau)
     if (window.RugbySponsors) await window.RugbySponsors.manage(root, club, admin);
     if (seq !== teamSeq) return;
+    // Discussions entre joueurs : activation et signalements (bureau)
+    if (window.RugbyChat) await window.RugbyChat.clubSection(root, club, admin);
+    if (seq !== teamSeq) return;
 
     // Équipes du club
     const sec = el('div', 'club-section');

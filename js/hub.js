@@ -348,6 +348,8 @@
     // Messages du bureau et des coachs non lus : en premier
     const msgs = (d.messages && d.messages.unread) || [];
     msgs.slice(0, 2).forEach(m => items.push({ text: `${m.me && m.me.for_kid ? 'Message pour votre jeune' : 'Message'} : <strong>${esc(m.title)}</strong>`, action: 'Lire', primary: true, fn: go('message', () => E.go('messages', m.id)) }));
+    const chatN = (d.messages && d.messages.chat) || 0;
+    if (chatN) items.push({ text: `<strong>${chatN} nouveau${chatN > 1 ? 'x' : ''} message${chatN > 1 ? 's' : ''}</strong> dans tes discussions`, action: 'Ouvrir', primary: true, fn: go('chat', () => E.go('messages', 'discussions')) });
     if (msgs.length > 2) items.push({ text: `<strong>${msgs.length - 2} autre${msgs.length > 3 ? 's' : ''} message${msgs.length > 3 ? 's' : ''}</strong> non lu${msgs.length > 3 ? 's' : ''}`, action: 'Voir', primary: true, fn: go('messages', () => E.go('messages')) });
     // Mes convocations sans réponse (joueur, ou coach / admin qui joue aussi) : réponse directe depuis l'accueil
     const rsvpItems = () => ag.events.filter(ev => ev.convoked && !ev.mine).forEach(ev => items.push({

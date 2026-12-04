@@ -45,6 +45,8 @@ Deno.serve(async (req) => {
     }
     if (kind === "join_request" || kind === "join_accepted") return await joinPush(admin, actor, team_id, user_id, kind);
     if (kind === "message_new" || kind === "message_reminder" || kind === "message_reply") return await messagePush(admin, user.id, kind, body.message_id, body.reply_id);
+    if (kind === "chat_message") return await chatPush(admin, user.id, body.message_id);
+    if (kind === "chat_report") return await chatReportPush(admin, user.id, body.report_id);
     if (["event_new", "event_reminder", "event_cancelled", "event_updated", "sheet_published"].includes(kind)) {
       const ids = Array.isArray(event_ids) ? [...new Set(event_ids as string[])].slice(0, 100) : [];
       if (ids.length > 1 && kind !== "event_reminder" && kind !== "sheet_published") return await eventsPush(admin, user.id, ids, kind);
@@ -326,6 +328,56 @@ async function messagePush(admin: Admin, senderId: string, kind: string, message
     url: `#/messages/${m.id}`,
     tag: `message-${m.id}${kind === "message_reply" ? "-r" : ""}`,
   });
+  return json(await send(admin, recipients, payload, senderId));
+}
+
+/* ---------- Discussions entre joueurs ---------- */
+// Nouveau message : aux autres participants, sauf conversation coupée, ouverte à l'écran, personne bloquée ou notifications des messages coupées.
+// Une notification par conversation (même « tag ») : les suivantes remplacent la précédente au lieu de s'empiler.
+async function chatPush(admin: Admin, senderId: string, messageId?: string) {
+  if (!messageId) return json({ error: "paramètres invalides" }, 400);
+  const { data: m } = await admin.from("conversation_messages").select("id, conversation_id, author_id, body, deleted_at, hidden_at").eq("id", messageId).maybeSingle();
+  if (!m || m.author_id !== senderId) return json({ error: "message introuvable" }, 404);
+  if (m.deleted_at || m.hidden_at) return json({ sent: 0, recipients: 0 });
+  const { data: c } = await admin.from("conversations").select("id, is_group, title, club_id").eq("id", m.conversation_id).maybeSingle();
+  if (!c) return json({ error: "conversation introuvable" }, 404);
+  const { data: club } = await admin.from("clubs").select("settings").eq("id", c.club_id).maybeSingle();
+  if (!club?.settings?.chat) return json({ sent: 0, recipients: 0 });
+  const now = Date.now();
+  const { data: mem } = await admin.from("conversation_members").select("user_id, muted, active_until, left_at").eq("conversation_id", c.id);
+  let recipients = (mem || []).filter((x: { user_id: string; muted: boolean; active_until: string | null; left_at: string | null }) =>
+    x.user_id !== senderId && !x.muted && !x.left_at && !(x.active_until && new Date(x.active_until).getTime() > now)).map((x: { user_id: string }) => x.user_id);
+  if (!recipients.length) return json({ sent: 0, recipients: 0 });
+  const [{ data: b1 }, { data: b2 }, { data: off }] = await Promise.all([
+    admin.from("user_blocks").select("blocker_id").eq("blocked_id", senderId).in("blocker_id", recipients),
+    admin.from("user_blocks").select("blocked_id").eq("blocker_id", senderId).in("blocked_id", recipients),
+    admin.from("profile_private").select("user_id").eq("messages_off", true).in("user_id", recipients),
+  ]);
+  const skip = new Set([...(b1 || []).map((x: { blocker_id: string }) => x.blocker_id), ...(b2 || []).map((x: { blocked_id: string }) => x.blocked_id), ...(off || []).map((x: { user_id: string }) => x.user_id)]);
+  recipients = recipients.filter((id) => !skip.has(id));
+  if (!recipients.length) return json({ sent: 0, recipients: 0 });
+  if (!(await setVapid(admin))) return json({ error: "clés VAPID absentes" }, 500);
+  const { data: who } = await admin.from("profiles").select("display_name").eq("id", senderId).maybeSingle();
+  const name = who?.display_name || "Un membre";
+  const text = (m.body || "").replace(/\s+/g, " ").slice(0, 140);
+  const payload = JSON.stringify({
+    title: c.is_group ? (c.title || "Groupe") : name,
+    body: c.is_group ? `${name.split(" ")[0]} : ${text}` : text,
+    url: `#/messages/d-${c.id}`,
+    tag: `chat-${c.id}`,
+  });
+  return json(await send(admin, recipients, payload, senderId));
+}
+// Message signalé : prévient le bureau du club (sans le contenu, à lire dans Équipe › Club)
+async function chatReportPush(admin: Admin, senderId: string, reportId?: string) {
+  if (!reportId) return json({ error: "paramètres invalides" }, 400);
+  const { data: r } = await admin.from("conversation_reports").select("id, club_id, reporter_id").eq("id", reportId).maybeSingle();
+  if (!r || r.reporter_id !== senderId) return json({ error: "signalement introuvable" }, 404);
+  const { data: heads } = await admin.from("club_members").select("user_id").eq("club_id", r.club_id).eq("role", "responsable");
+  const recipients = (heads || []).map((x: { user_id: string }) => x.user_id).filter((id: string) => id !== senderId);
+  if (!recipients.length) return json({ sent: 0, recipients: 0 });
+  if (!(await setVapid(admin))) return json({ error: "clés VAPID absentes" }, 500);
+  const payload = JSON.stringify({ title: "Message signalé", body: "Un message a été signalé dans les discussions du club. Il est masqué en attendant ta décision.", url: "#/team", tag: `chat-report-${r.club_id}` });
   return json(await send(admin, recipients, payload, senderId));
 }
 
