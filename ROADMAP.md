@@ -122,11 +122,11 @@ Priorités décidées le 8 octobre 2026, mises à jour le 21 octobre 2026 (lots 
 ## Futures grandes fonctions (notées le 22 octobre 2026, à lancer après le test au SC Bernay)
 Rien n'est lancé : on attend les retours du club test (stratégies avec les coachs d'abord). Ce sont les fonctions de SportEasy utilisées au club que Rugbeo n'a pas encore.
 
-- **Discussion du match** (priorité de la liste) : un fil de messages par match ou entraînement, entre le coach et les joueurs convoqués.
-  - Pourquoi : au club, les coachs ne sont pas dans le groupe WhatsApp des joueurs. Ils écrivent en direct à chacun, ou passent par le chat du match de SportEasy, que tous les convoqués voient. Beaucoup de clubs n'ont pas de groupe et passent seulement par SportEasy.
-  - Idée : un fil sur la fiche de l'événement (Agenda), avec notification, lisible par les convoqués et le staff ; pièces jointes (image des stats, document).
-  - Coût : élevé (temps réel, notifications, modération, signalement). Seniors d'abord ; les mineurs (moins de 15 ans, comptes gérés par un parent) plus tard, avec des règles à définir (parent en copie, pas de message privé adulte → mineur).
-  - Données personnelles : mettre à jour js/legal.js (messages, durée de conservation).
+- **Messages et discussions** : fait le 4 décembre 2026 (remplace « Discussion du match »).
+  - Messages du bureau et des coachs : affichage en conversation (bulles), appui long (clic droit sur ordinateur) pour copier, relancer, modifier, supprimer ; « + » pour joindre une photo ou un fichier ; options (épingler, expiration, « Bien reçu », réponses) réservées au bureau ; « Lu par x/y » pour l'expéditeur.
+  - Discussions entre joueurs adultes (directes ou en groupe) : activées club par club par le bureau (Équipe › Le club, désactivées par défaut), case « J'ai 18 ans ou plus », temps réel, « … » quand l'autre écrit, Distribué / Lu, envoi hors connexion, modifier / supprimer, couper les notifications, bloquer, quitter.
+  - Signalement : message masqué tout de suite pour tous, le bureau voit le texte et les 10 messages d'avant, puis supprime ou rétablit ; le bureau ne lit pas les discussions. Conservation : 12 mois après le dernier message.
+  - Plus tard : modèles de messages (AG, changement de terrain…), envoi programmé, e-mail de secours pour les messages non lus (plusieurs clubs, via Resend), discussions pour les équipes jeunes (règles à définir : parent en copie, pas de message privé adulte → mineur).
 - **Statistiques des joueurs** : un coach partage aujourd'hui les stats de l'équipe dans le chat du match de SportEasy.
   - À faire d'abord : récupérer la fiche de stats du coach (Simon l'envoie) pour savoir quoi saisir (essais, plaquages, temps de jeu, cartons…).
   - Idée : saisie rapide après le match, reliée à la compo (qui a joué, à quel poste), avec un bilan par joueur et par saison, à côté des présences.
