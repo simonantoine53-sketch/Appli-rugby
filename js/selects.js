@@ -93,7 +93,8 @@
     window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', onScroll);
     pop.remove(); if (back) back.remove();
     sel.setAttribute('aria-expanded', 'false');
-    if (refocus && document.contains(sel)) sel.focus({ preventScroll: true });
+    // Sur iPhone, redonner le focus à la liste rouvre son menu natif par-dessus : seulement au clavier / à la souris
+    if (refocus && document.contains(sel) && !window.matchMedia('(pointer: coarse)').matches) sel.focus({ preventScroll: true });
   }
 
   let typed = '', typedAt = 0;
@@ -139,6 +140,7 @@
     if (Math.hypot(p.clientX - x, p.clientY - y) > 10) return;   // c'était un défilement
     e.preventDefault();
     if (cur && cur.sel === sel) { close(true); return; }
+    if (document.activeElement === sel) sel.blur();   // iPhone : pas de menu natif en plus du nôtre
     open(sel);
   }, { capture: true, passive: false });
   document.addEventListener('keydown', e => {
