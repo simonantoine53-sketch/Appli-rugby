@@ -22,6 +22,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR
   ]);
   const openMsgs = async p => { await t.go(p, '#/agenda'); await t.go(p, '#/messages'); await p.waitForTimeout(2500); };
   const rowOf = (p, title) => p.locator(`.msg-row:has-text("${title}")`).first();
+  // Appui long (ici : clic droit) sur le message, puis « Supprimer »
+  const holdDelete = async p => { await p.click('.msg-card', { button: 'right' }); await p.click('.rs-pop .rs-opt:has-text("Supprimer")'); await p.click('.dialog-modal .dialog-ok'); };
 
   // 1. Présidente : message au nom du club, à tout le club
   await openMsgs(pres);
@@ -32,6 +34,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR
   await pres.fill('#msg-title', T_CLUB);
   await pres.fill('#msg-text', 'Samedi on joue au stade annexe.\nPlan : https://exemple.test/plan');
   await pres.setInputFiles('#msg-file', { name: 'plan.png', mimeType: 'image/png', buffer: PNG });
+  t.check(await pres.isVisible('.msg-plus') && /plan\.png/.test(await pres.textContent('.msg-attach-info')), 'rédaction : bouton « + » et pièce jointe affichée');
   await pres.check('#msg-pin'); await pres.check('#msg-ack');
   await t.shot(pres, `${view}-messages-1-redaction`);
   await pres.click('#msg-form button[type=submit]');
@@ -51,7 +54,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR
   await j1.click('.msg-ack button:has-text("Bien reçu")');
   t.check(await t.waitText(j1, 'Bien reçu, confirmé', 8000), 'joueur : « Bien reçu » confirmé');
   await j1.fill('.msg-reply-form textarea', 'Merci, je préviens les copains');
-  await j1.click('.msg-reply-form button:has-text("Envoyer")');
+  await j1.click('.msg-reply-form button[aria-label="Envoyer"]');
   t.check(await t.waitText(j1, 'Réponse envoyée', 8000), 'joueur : réponse privée envoyée');
   await j1.waitForTimeout(1500);
   await t.shot(j1, `${view}-messages-3-lecture`);
@@ -74,10 +77,15 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR
   const stat = await rowOf(pres, T_CLUB).innerText();
   t.check(/👁 \d+\/\d+ ont lu/.test(stat) && /✓ 1\/\d+ ont confirmé/.test(stat), `bureau : « ont lu » et « ont confirmé » dans la liste (${stat.replace(/\s+/g, ' ').slice(0, 90)})`);
   await rowOf(pres, T_CLUB).click(); await pres.waitForSelector('.msg-stats', { timeout: 10000 });
-  t.check(await pres.isVisible('.msg-who summary:has-text("Pas encore lu")') && await pres.isVisible('button:has-text("Copier pour WhatsApp")') && await pres.isVisible('button:has-text("qui n’ont pas lu")'), 'bureau : « Pas encore lu », relance et WhatsApp');
+  t.check(/Lu par \d+\/\d+/.test(await pres.textContent('.msg-stats summary')) && !(await pres.$('.msg-actions')), 'bureau : « Lu par x/y » sous la bulle, aucun bouton sur la page');
+  await pres.click('.msg-card', { button: 'right' });
+  const menu = await pres.$$eval('.rs-pop .rs-opt', os => os.map(o => o.textContent.trim()));
+  t.check(menu.some(x => x === 'Copier') && menu.some(x => /^Relancer/.test(x)) && menu.includes('Modifier') && menu.includes('Supprimer'), `appui long : ${menu.join(' / ')}`);
+  await pres.waitForTimeout(400); await t.shot(pres, `${view}-messages-4b-appui-long`);
+  await pres.keyboard.press('Escape');
   t.check(await t.waitText(pres, 'je préviens les copains', 8000), 'bureau : la réponse du joueur est rangée sous le message');
   await pres.locator('.msg-reply-form textarea').first().fill('Super, merci Léo');
-  await pres.locator('.msg-reply-form button:has-text("Envoyer")').first().click();
+  await pres.locator('.msg-reply-form button[aria-label="Envoyer"]').first().click();
   t.check(await t.waitText(pres, 'Réponse envoyée à cette personne', 8000), 'bureau : répond à la personne');
   await pres.waitForTimeout(1500);
   await t.shot(pres, `${view}-messages-4-suivi`);
@@ -91,18 +99,18 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR
   await coach.uncheck('#msg-all');
   await coach.check(`input[name="msg-member"][value="${J1}"]`); await coach.check(`input[name="msg-member"][value="${J2}"]`);
   await coach.fill('#msg-title', T_COACH); await coach.fill('#msg-text', 'Rendez-vous 13h au vestiaire.');
-  await coach.uncheck('#msg-replies');
+  t.check(!(await coach.$('#msg-replies')) && !(await coach.$('#msg-pin')), 'coach : pas d’options (réservées au bureau)');
   await coach.click('#msg-form button[type=submit]');
   t.check(await t.waitText(coach, 'Message envoyé à 2 personnes', 10000), 'coach : envoyé à 2 joueurs choisis');
   await openMsgs(j3);
   t.check(!(await rowOf(j3, T_COACH).isVisible()), 'joueur 3 (non choisi) : ne reçoit pas le message du coach');
   await openMsgs(j2); await rowOf(j2, T_COACH).click(); await j2.waitForSelector('.msg-card', { timeout: 10000 });
-  t.check(await t.waitText(j2, 'pas de réponse possible', 8000) && !(await j2.$('.msg-reply-form')), 'joueur 2 : message d’information, pas de réponse possible');
+  t.check(await j2.waitForSelector('.msg-reply-form', { timeout: 8000 }).then(() => true, () => false), 'joueur 2 : peut répondre au coach');
 
   // 7. La présidente (bureau) supprime le message du coach
   await openMsgs(pres); await pres.click('.tabs .tab:has-text("Envoyés")'); await pres.waitForTimeout(2500);
   await rowOf(pres, T_COACH).click(); await pres.waitForSelector('.msg-stats', { timeout: 10000 });
-  await pres.click('.msg-actions button:has-text("Supprimer")'); await pres.click('.dialog-modal .dialog-ok');
+  await holdDelete(pres);
   t.check(await t.waitText(pres, 'Message supprimé', 8000), 'bureau : supprime le message d’un coach');
   await openMsgs(j2);
   t.check(!(await rowOf(j2, T_COACH).isVisible()), 'joueur 2 : le message supprimé a disparu');
@@ -129,22 +137,25 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR
   await pres.locator(`.msg-pick-list label:not([hidden]):has-text("${j3name}") input`).check();
   t.check(/2 personnes choisies/.test(await pres.textContent('.msg-count')), 'compteur « 2 personnes choisies »');
   await pres.fill('#msg-title', T_PICK);
+  await pres.uncheck('#msg-replies');
   await t.shot(pres, `${view}-messages-5-choix`);
   await pres.click('#msg-form button[type=submit]');
   t.check(await t.waitText(pres, 'Message envoyé à 2 personnes', 10000), 'bureau : envoyé aux 2 personnes choisies');
   await openMsgs(j3);
   t.check(await rowOf(j3, T_PICK).isVisible(), 'la personne choisie reçoit le message');
+  await rowOf(j3, T_PICK).click(); await j3.waitForSelector('.msg-card', { timeout: 10000 });
+  t.check(await t.waitText(j3, 'pas de réponse possible', 8000) && !(await j3.$('.msg-reply-form')), 'bureau « pas de réponse » : message d’information');
   await openMsgs(j2);
   t.check(!(await rowOf(j2, T_PICK).isVisible()), 'une personne non choisie ne le reçoit pas');
 
   // Ménage
   await openMsgs(pres); await pres.click('.tabs .tab:has-text("Envoyés")'); await pres.waitForTimeout(2500);
   await rowOf(pres, T_PICK).click(); await pres.waitForSelector('.msg-stats', { timeout: 10000 });
-  await pres.click('.msg-actions button:has-text("Supprimer")'); await pres.click('.dialog-modal .dialog-ok');
+  await holdDelete(pres);
   await pres.waitForTimeout(1500);
   await openMsgs(pres); await pres.click('.tabs .tab:has-text("Envoyés")'); await pres.waitForTimeout(2500);
   await rowOf(pres, T_CLUB).click(); await pres.waitForSelector('.msg-stats', { timeout: 10000 });
-  await pres.click('.msg-actions button:has-text("Supprimer")'); await pres.click('.dialog-modal .dialog-ok');
+  await holdDelete(pres);
   await pres.waitForTimeout(1500);
   await t.done();
 })();

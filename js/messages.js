@@ -51,7 +51,8 @@
     const recv = all.filter(m => m.me);
     const unread = recv.filter(m => !m.me.read_at);
     const pinned = recv.filter(m => m.pinned && m.me.read_at && (!m.expires_at || new Date(m.expires_at) > now));
-    return { unread, pinned, count: unread.length };
+    const chat = window.RugbyChat ? await window.RugbyChat.unread() : 0;
+    return { unread, pinned, chat, count: unread.length + chat };
   }
   const fromLabel = m => m.as_club ? `Bureau · ${esc((A.clubs() || []).find(c => c.id === m.club_id)?.name || 'club')}` : `${esc((m.sender && m.sender.display_name) || 'Membre')}${m.team ? ' · ' + esc(m.team.name) : ''}`;
 
@@ -62,8 +63,17 @@
     root.replaceChildren(el('p', 'muted', 'Chargement…'));
     const team = A.team();
     if (!team || !team.club_id) { root.replaceChildren(el('div', 'soon-card', '<h2>Messages</h2><p>Rejoins ton club pour recevoir ses messages.</p>')); return; }
-    if (id) return renderOne(root, id, my);
+    const C = window.RugbyChat;
+    if (id && id.startsWith('d-') && C) { tab = 'discussions'; return C.renderConv(root, id.slice(2)); }
+    if (id === 'discussions') tab = 'discussions';
+    else if (id) return renderOne(root, id, my);
+    else if (tab === 'discussions') tab = 'recus';
+    if (C) C.leave();
+    const chatSt = C ? await C.status(team.club_id) : null;
+    const chatTab = !!(chatSt && C.canUse(chatSt));
+    if (my !== seq) return;
     let all;
+    if (tab === 'discussions' && !chatTab && !isBureau()) tab = 'recus';
     try { all = await loadAll(team.club_id); } catch (e) { if (my === seq) root.replaceChildren(window.RugbyOffline && window.RugbyOffline.isNetwork(e) ? window.RugbyOffline.card(() => render(root)) : el('p', 'library-empty', 'Erreur : ' + esc(A.errMsg(e)))); return; }
     if (my !== seq) return;
     root.replaceChildren();
@@ -73,11 +83,16 @@
     const bar = el('div', 'page-bar');
     const tabs = el('div', 'tabs small');
     const unread = received.filter(m => !m.me.read_at).length;
-    [['recus', 'Reçus' + (unread ? ` (${unread})` : '')]].concat(managed.length || canWrite() ? [['envoyes', 'Envoyés']] : []).forEach(([k, l]) => {
-      const b = el('button', 'tab' + (tab === k ? ' active' : '')); b.type = 'button'; b.textContent = l; b.onclick = () => { tab = k; render(root); }; tabs.appendChild(b);
+    const chatUnread = chatTab ? await C.unread() : 0;
+    if (my !== seq) return;
+    [['recus', 'Reçus' + (unread ? ` (${unread})` : '')]].concat(managed.length || canWrite() ? [['envoyes', 'Envoyés']] : [], chatTab || (chatSt && chatSt.enabled === false && isBureau()) ? [['discussions', 'Discussions' + (chatUnread ? ` (${chatUnread})` : '')]] : []).forEach(([k, l]) => {
+      const b = el('button', 'tab' + (tab === k ? ' active' : '')); b.type = 'button'; b.textContent = l;
+      b.onclick = () => { if (k === 'discussions') return E.go('messages', 'discussions'); tab = k; if (location.hash !== '#/messages') E.go('messages'); else render(root); };
+      tabs.appendChild(b);
     });
     bar.appendChild(tabs);
     const acts = el('div', 'page-actions');
+    if (tab === 'discussions') { root.appendChild(bar); const box = el('div', 'chat-box'); root.appendChild(box); return C.renderList(box, team.club_id, isBureau()); }
     if (canWrite()) acts.appendChild(btn('+ Nouveau message', 'primary small', () => openCompose(null, () => { tab = 'envoyes'; render(root); })));
     bar.appendChild(acts);
     root.appendChild(bar);
@@ -106,7 +121,21 @@
     return r;
   }
 
-  /* ---------- Un message ---------- */
+  /* ---------- Un message (présenté comme une conversation) ---------- */
+  /** Appui long (téléphone) ou clic droit (ordinateur) : menu d'actions. */
+  function onHold(node, items, title) {
+    const open = () => { const list = items().filter(Boolean); if (list.length) window.RugbySelect.openMenu(node, list, title); };
+    node.addEventListener('contextmenu', e => { e.preventDefault(); open(); });
+    let timer = null, start = null;
+    node.addEventListener('touchstart', e => { start = e.touches[0]; timer = setTimeout(() => { timer = null; if (navigator.vibrate) navigator.vibrate(10); open(); }, 480); }, { passive: true });
+    const stop = () => { if (timer) clearTimeout(timer); timer = null; };
+    node.addEventListener('touchmove', e => { if (start && Math.hypot(e.touches[0].clientX - start.clientX, e.touches[0].clientY - start.clientY) > 10) stop(); }, { passive: true });
+    node.addEventListener('touchend', stop); node.addEventListener('touchcancel', stop);
+    node.classList.add('holdable');
+  }
+  const copyText = (text, msg) => { const ok = () => E.toast(msg || 'Copié.'); if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, () => window.RugbyDialog.copy(text)); else window.RugbyDialog.copy(text); };
+  const timeOf = d => { d = new Date(d); return `${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`; };
+
   async function renderOne(root, id, my) {
     const uid = await me();
     const { data: m, error } = await sb.from('messages').select('*, sender:profiles!messages_sender_id_fkey(display_name), team:teams(name)').eq('id', id).maybeSingle();
@@ -114,17 +143,43 @@
     if (error || !m) { root.replaceChildren(el('p', 'library-empty', 'Ce message n’existe plus.'), btn('‹ Retour aux messages', 'outline', () => E.go('messages'))); return; }
     const { data: mine } = await sb.from('message_recipients').select('read_at, ack_at, for_kid, kid:profiles!message_recipients_for_kid_fkey(display_name)').eq('message_id', id).eq('user_id', uid).maybeSingle();
     if (mine && !mine.read_at && !demo()) { sb.rpc('mark_message_read', { p_message: id }).then(() => { if (window.RugbyHub && window.RugbyHub.refreshBadges) window.RugbyHub.refreshBadges(); }); }
+    const stats = mine ? null : ((await sb.rpc('message_stats', { p_message: m.id })).data || []);
     if (my !== seq) return;
     root.replaceChildren();
-    root.appendChild(btn('‹ Messages', 'link back-link', () => E.go('messages')));
-    const card = el('article', 'msg-card');
+    const head = el('div', 'chat-head');
+    head.appendChild(btn('‹', 'link chat-back', () => E.go('messages'))).setAttribute('aria-label', 'Retour aux messages');
+    head.appendChild(el('div', 'chat-head-main', `<strong>${esc(m.title)}</strong><span class="muted small">${fromLabel(m)}</span>`));
+    root.appendChild(head);
+    const view = el('div', 'chat-view'); root.appendChild(view);
+    view.appendChild(el('p', 'chat-day', when(m.created_at)));
+    const card = el('article', 'msg-card bubble ' + (mine ? 'theirs' : 'mine'));
     if (mine && mine.for_kid) card.appendChild(el('p', 'msg-kid', `Message pour votre enfant ${esc((mine.kid && mine.kid.display_name) || '')}`));
-    card.appendChild(el('p', 'msg-from', `${fromLabel(m)} · ${when(m.created_at)}${m.edited_at ? ' · modifié' : ''}`));
+    card.appendChild(el('p', 'msg-from', `${fromLabel(m)}${m.pinned ? ' · 📌 épinglé' : ''}`));
     card.appendChild(el('h2', 'msg-h', esc(m.title)));
     if (m.body) card.appendChild(el('p', 'msg-body', linkify(m.body)));
     if (m.attachment_path) card.appendChild(attachment(m));
-    if (m.expires_at) card.appendChild(el('p', 'muted small', `Visible sur l’accueil jusqu’au ${new Date(m.expires_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`));
-    root.appendChild(card);
+    card.appendChild(el('span', 'bubble-time', `${timeOf(m.created_at)}${m.edited_at ? ' · modifié' : ''}`));
+    view.appendChild(card);
+    const shareText = () => `📣 ${m.title}\n\n${m.body}${m.body ? '\n\n' : ''}À lire dans Rugbeo : ${location.origin}${location.pathname}#/messages/${m.id}`;
+    const notRead = stats ? stats.filter(s => !s.read_at) : [];
+    onHold(card, () => [
+      ['Copier', () => { copyText(stats ? shareText() : `${m.title}\n\n${m.body}`, stats ? 'Message copié (avec le lien) : tu peux le coller dans WhatsApp.' : 'Message copié.'); track('message_copy'); }],
+      stats && notRead.length ? [`Relancer ${notRead.length > 1 ? 'les ' + notRead.length + ' personnes qui n’ont' : 'la personne qui n’a'} pas lu`, () => remind(m, notRead.length)] : null,
+      m.sender_id === uid ? ['Modifier', () => openCompose(m, () => render($('#hub-messages'), m.id))] : null,
+      m.sender_id === uid || (stats && isBureau()) ? ['Supprimer', () => remove(m, uid), 'danger'] : null
+    ], m.title);
+    if (stats) {
+      // Sous la bulle : qui a lu (et confirmé), comme « Lu » dans une messagerie
+      const read = stats.filter(s => s.read_at), acked = stats.filter(s => s.ack_at);
+      const name = s => esc(s.display_name) + (s.kid_name ? ` <small>(pour ${esc(s.kid_name)})</small>` : '');
+      const box = el('details', 'msg-stats msg-who');
+      box.appendChild(el('summary', 'bubble-status', `${read.length === stats.length && stats.length ? 'Lu par tous' : `Lu par ${read.length}/${stats.length}`}${m.require_ack ? ` · ✓ ${acked.length}/${stats.length} bien reçu` : ''}`));
+      const det = (title, people) => el('p', 'small', `<strong>${title} (${people.length})</strong> ${people.length ? people.map(name).join(', ') : '—'}`);
+      box.append(det('Pas encore lu', notRead), det('Ont lu', read));
+      if (m.require_ack) box.appendChild(det('Pas encore confirmé', stats.filter(s => !s.ack_at)));
+      view.appendChild(box);
+      if (!localStorage.getItem('rugbeo-hold-tip')) { view.appendChild(el('p', 'chat-tip muted small', 'Astuce : reste appuyé sur ton message (clic droit sur ordinateur) pour le copier, le modifier, relancer ou le supprimer.')); try { localStorage.setItem('rugbeo-hold-tip', '1'); } catch (e) { /* stockage indisponible */ } }
+    }
     if (mine && m.require_ack) {
       const ack = el('div', 'msg-ack');
       if (mine.ack_at) ack.appendChild(el('p', 'msg-acked', `✓ Bien reçu, confirmé ${when(mine.ack_at)}`));
@@ -133,11 +188,32 @@
         if (!demo()) { const { error: e } = await sb.rpc('ack_message', { p_message: id }); if (e) { b.disabled = false; return E.toast(A.errMsg(e)); } }
         track('message_ack'); E.toast('Merci, c’est confirmé.'); render(root, id);
       }));
-      root.appendChild(ack);
+      view.appendChild(ack);
     }
-    if (mine) return thread(root, m, uid, uid, mine.for_kid ? 'vous' : 'tu');
-    // Expéditeur, staff de l'équipe, bureau
-    return manage(root, m, uid);
+    if (mine) return thread(root, view, m, uid, uid, mine.for_kid ? 'vous' : 'tu');
+    // Expéditeur, staff de l'équipe, bureau : réponses rangées par personne
+    const { data: replies } = await sb.from('message_replies').select('thread_user').eq('message_id', m.id);
+    const threads = [...new Set((replies || []).map(r => r.thread_user))];
+    if (!threads.length && m.allow_replies) view.appendChild(el('p', 'chat-day', 'Pas encore de réponse. Les réponses n’arrivent qu’à toi' + (m.team_id ? ' et au staff de l’équipe.' : '.')));
+    for (const t of threads) {
+      const s = stats.find(x => x.user_id === t);
+      view.appendChild(el('h4', 'msg-thread-h', s ? esc(s.display_name) : 'Membre'));
+      await thread(root, view, m, uid, t, 'tu');
+    }
+  }
+  async function remind(m, n) {
+    const res = await push({ kind: 'message_reminder', message_id: m.id });
+    track('message_remind', { n });
+    const sent = res && res.data && res.data.sent;
+    E.toast(sent ? `Relance envoyée sur ${plural(sent, 'téléphone', 'téléphones')}. Pour les autres, copie le message dans WhatsApp.` : 'Personne n’a pu être relancé par notification : copie le message dans WhatsApp.');
+  }
+  async function remove(m, uid) {
+    if (!await window.RugbyDialog.confirm(`Supprimer « ${m.title} » ? Il disparaît chez tous les destinataires, avec les réponses.`, { title: 'Supprimer le message', ok: 'Supprimer', danger: true })) return;
+    if (demo()) return E.toast('Mode démo : rien n’est supprimé.');
+    if (m.attachment_path && m.sender_id === uid) await sb.storage.from('message-files').remove([m.attachment_path]).catch(() => {});
+    const { error } = await sb.from('messages').delete().eq('id', m.id);
+    if (error) return E.toast(A.errMsg(error));
+    track('message_delete'); E.toast('Message supprimé.'); tab = 'envoyes'; E.go('messages');
   }
   /** Pièce jointe : image affichée, PDF à ouvrir (lien temporaire). */
   function attachment(m) {
@@ -146,25 +222,28 @@
     sb.storage.from('message-files').createSignedUrl(m.attachment_path, 3600).then(({ data, error }) => {
       box.replaceChildren();
       if (error || !data) { box.appendChild(el('p', 'muted small', 'Pièce jointe indisponible.')); return; }
-      if (/^image\//.test(m.attachment_type)) { const img = el('img'); img.src = data.signedUrl; img.alt = m.attachment_name || 'Image jointe'; img.className = 'msg-img'; box.appendChild(img); }
-      const a = el('a', 'btn outline small', /pdf/.test(m.attachment_type) ? `📄 Ouvrir ${esc(m.attachment_name || 'le PDF')}` : 'Ouvrir l’image en grand');
-      a.href = data.signedUrl; a.target = '_blank'; a.rel = 'noopener';
-      box.appendChild(a);
+      if (/^image\//.test(m.attachment_type)) { const a = el('a'); a.href = data.signedUrl; a.target = '_blank'; a.rel = 'noopener'; const img = el('img'); img.src = data.signedUrl; img.alt = m.attachment_name || 'Image jointe'; img.className = 'msg-img'; a.appendChild(img); box.appendChild(a); }
+      else { const a = el('a', 'msg-doc', `📄 ${esc(m.attachment_name || 'Document PDF')}`); a.href = data.signedUrl; a.target = '_blank'; a.rel = 'noopener'; box.appendChild(a); }
     });
     return box;
   }
-  /** Fil privé : les réponses entre un destinataire et l'expéditeur (et le staff de l'équipe pour un message de coach). */
-  async function thread(root, m, uid, threadUser, voice) {
-    const box = el('section', 'msg-thread');
+  /** Fil privé en bulles : un destinataire et l'expéditeur (et le staff de l'équipe pour un message de coach). */
+  async function thread(root, view, m, uid, threadUser, voice) {
     const { data: replies } = await sb.from('message_replies').select('id, author_id, body, created_at, author:profiles!message_replies_author_id_fkey(display_name)').eq('message_id', m.id).eq('thread_user', threadUser).order('created_at');
-    (replies || []).forEach(r => box.appendChild(el('div', 'msg-reply' + (r.author_id === uid ? ' mine' : ''), `<span class="msg-from">${r.author_id === uid ? (voice === 'vous' ? 'Vous' : 'Toi') : esc((r.author && r.author.display_name) || 'Membre')} · ${when(r.created_at)}</span><p>${linkify(r.body)}</p>`)));
+    (replies || []).forEach(r => {
+      const mineR = r.author_id === uid;
+      const b = el('div', 'msg-reply bubble ' + (mineR ? 'mine' : 'theirs'), `${mineR ? '' : `<span class="msg-from">${esc((r.author && r.author.display_name) || 'Membre')}</span>`}<p>${linkify(r.body)}</p><span class="bubble-time">${timeOf(r.created_at)}</span>`);
+      onHold(b, () => [['Copier', () => copyText(r.body, 'Réponse copiée.')]]);
+      view.appendChild(b);
+    });
     const isRecipient = threadUser === uid;
-    if (isRecipient && !m.allow_replies) { box.appendChild(el('p', 'muted small', 'Message d’information : pas de réponse possible.')); root.appendChild(box); return; }
-    const form = el('form', 'msg-reply-form');
-    const ta = el('textarea', 'admin-textarea'); ta.rows = 3; ta.maxLength = 2000; ta.id = 'msg-reply-' + threadUser;
-    ta.placeholder = isRecipient ? (voice === 'vous' ? 'Votre réponse (seul l’expéditeur la verra)' : 'Ta réponse (seul l’expéditeur la verra)') : 'Répondre à cette personne (elle seule le verra)';
+    if (isRecipient && !m.allow_replies) { view.appendChild(el('p', 'chat-day', 'Message d’information : pas de réponse possible.')); return; }
+    const form = el('form', 'msg-reply-form chat-bar' + (isRecipient ? ' docked' : ''));
+    const ta = el('textarea'); ta.rows = 1; ta.maxLength = 2000; ta.id = 'msg-reply-' + threadUser;
+    ta.placeholder = isRecipient ? (voice === 'vous' ? 'Votre réponse (seul l’expéditeur la verra)' : 'Ta réponse (seul l’expéditeur la verra)') : 'Répondre (elle seule le verra)';
     ta.setAttribute('aria-label', ta.placeholder);
-    const send = el('button', 'btn primary small', 'Envoyer'); send.type = 'submit';
+    ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; };
+    const send = el('button', 'btn primary chat-send', '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5L4 12z" fill="currentColor"/></svg>'); send.type = 'submit'; send.setAttribute('aria-label', 'Envoyer');
     form.append(ta, send);
     form.onsubmit = async e => {
       e.preventDefault();
@@ -179,57 +258,7 @@
       E.toast(isRecipient ? 'Réponse envoyée.' : 'Réponse envoyée à cette personne.');
       render($('#hub-messages'), m.id);
     };
-    box.appendChild(form);
-    root.appendChild(box);
-  }
-  /** Suivi pour l'expéditeur, le staff de l'équipe et le bureau. */
-  async function manage(root, m, uid) {
-    const { data: stats } = await sb.rpc('message_stats', { p_message: m.id });
-    const list = stats || [];
-    const read = list.filter(s => s.read_at), notRead = list.filter(s => !s.read_at), acked = list.filter(s => s.ack_at);
-    const name = s => esc(s.display_name) + (s.kid_name ? ` <small>(pour ${esc(s.kid_name)})</small>` : '');
-    const box = el('section', 'msg-stats');
-    box.appendChild(el('div', 'msg-counts', `<span>👁 <strong>${read.length}/${list.length}</strong> ont lu</span>${m.require_ack ? `<span>✓ <strong>${acked.length}/${list.length}</strong> ont confirmé</span>` : ''}`));
-    const det = (title, people, open) => { const d = el('details', 'msg-who'); if (open) d.open = true; d.appendChild(el('summary', '', `${title} (${people.length})`)); d.appendChild(el('p', 'small', people.length ? people.map(name).join(', ') : '—')); return d; };
-    box.appendChild(det('Pas encore lu', notRead, notRead.length && notRead.length <= 12));
-    box.appendChild(det('Ont lu', read, false));
-    if (m.require_ack) box.appendChild(det('Pas encore confirmé', list.filter(s => !s.ack_at), false));
-    const acts = el('div', 'msg-actions');
-    if (notRead.length) acts.appendChild(btn(`Relancer ${notRead.length > 1 ? 'les ' + notRead.length + ' personnes' : 'la personne'} qui n’ont pas lu`, 'primary small', async () => {
-      const res = await push({ kind: 'message_reminder', message_id: m.id });
-      track('message_remind', { n: notRead.length });
-      const sent = res && res.data && res.data.sent;
-      E.toast(sent ? `Relance envoyée sur ${plural(sent, 'téléphone', 'téléphones')}. Ceux qui n’ont pas activé les notifications : envoie aussi le message sur WhatsApp.` : 'Personne n’a pu être relancé par notification : envoie le message sur WhatsApp.');
-    }));
-    acts.appendChild(btn('Copier pour WhatsApp', 'outline small', () => {
-      const link = `${location.origin}${location.pathname}#/messages/${m.id}`;
-      const text = `📣 ${m.title}\n\n${m.body}${m.body ? '\n\n' : ''}À lire (et confirmer) dans Rugbeo : ${link}`;
-      const ok = () => E.toast('Message copié : colle-le dans le groupe WhatsApp.');
-      if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, () => window.RugbyDialog.copy(text)); else window.RugbyDialog.copy(text);
-      track('message_whatsapp');
-    }));
-    if (m.sender_id === uid) acts.appendChild(btn('Modifier', 'outline small', () => openCompose(m, () => render($('#hub-messages'), m.id))));
-    if (m.sender_id === uid || isBureau()) acts.appendChild(btn('Supprimer', 'outline small danger', async () => {
-      if (!await window.RugbyDialog.confirm(`Supprimer « ${m.title} » ? Il disparaît chez tous les destinataires, avec les réponses.`, { title: 'Supprimer le message', ok: 'Supprimer', danger: true })) return;
-      if (demo()) return E.toast('Mode démo : rien n’est supprimé.');
-      if (m.attachment_path && m.sender_id === uid) await sb.storage.from('message-files').remove([m.attachment_path]).catch(() => {});
-      const { error } = await sb.from('messages').delete().eq('id', m.id);
-      if (error) return E.toast(A.errMsg(error));
-      track('message_delete'); E.toast('Message supprimé.'); tab = 'envoyes'; E.go('messages');
-    }));
-    box.appendChild(acts);
-    root.appendChild(box);
-    // Réponses rangées par personne (l'expéditeur et le staff de l'équipe les voient ; le bureau seulement s'il a envoyé le message)
-    const { data: replies } = await sb.from('message_replies').select('thread_user').eq('message_id', m.id);
-    const threads = [...new Set((replies || []).map(r => r.thread_user))];
-    if (threads.length) {
-      root.appendChild(el('h3', 'club-h3', `Réponses <span class="muted">${plural(threads.length, 'personne', 'personnes')}</span>`));
-      for (const t of threads) {
-        const s = list.find(x => x.user_id === t);
-        root.appendChild(el('h4', 'msg-thread-h', s ? name(s) : 'Membre'));
-        await thread(root, m, uid, t, 'tu');
-      }
-    } else if (m.allow_replies) root.appendChild(el('p', 'muted small', 'Pas encore de réponse. Les réponses n’arrivent qu’à toi' + (m.team_id ? ' et au staff de l’équipe.' : '.')));
+    (isRecipient ? root : view).appendChild(form);
   }
 
   /* ---------- Rédaction ---------- */
@@ -305,17 +334,30 @@
     const text = el('textarea', 'admin-textarea'); text.id = 'msg-text'; text.rows = 6; text.maxLength = 5000; text.placeholder = 'Ton message (les liens deviennent cliquables)';
     const xl = el('label', '', 'Message'); xl.appendChild(text); form.appendChild(xl);
     if (!edit) {
-      const file = el('input'); file.type = 'file'; file.id = 'msg-file'; file.accept = 'image/jpeg,image/png,image/webp,application/pdf';
-      const fl = el('label', '', 'Pièce jointe (facultatif : image ou PDF, 5 Mo au plus)'); fl.appendChild(file); form.appendChild(fl);
-      const fileInfo = el('p', 'muted small'); form.appendChild(fileInfo);
+      // Pièce jointe : un bouton « + » (photo, appareil photo ou fichier, au choix du téléphone)
+      const file = el('input'); file.type = 'file'; file.id = 'msg-file'; file.accept = 'image/jpeg,image/png,image/webp,application/pdf'; file.className = 'sr-only'; file.tabIndex = -1;
+      const attach = el('div', 'msg-attach');
+      const plus = el('button', 'msg-plus', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Ajouter une photo ou un fichier');
+      const fileInfo = el('span', 'msg-attach-info muted small', 'Photo ou PDF (5 Mo au plus)');
+      plus.onclick = () => file.click();
+      attach.append(plus, fileInfo, file); form.appendChild(attach);
+      const showFile = f => {
+        fileInfo.replaceChildren();
+        if (!f) { fileInfo.textContent = 'Photo ou PDF (5 Mo au plus)'; attach.classList.remove('has-file'); return; }
+        attach.classList.add('has-file');
+        fileInfo.appendChild(el('span', 'msg-chip-name', `${/pdf/.test(f.type) ? '📄' : '🖼️'} ${esc(f.name)}`));
+        const x = el('button', 'msg-chip-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Retirer la pièce jointe');
+        x.onclick = () => { draft.file = null; file.value = ''; showFile(null); };
+        fileInfo.appendChild(x);
+      };
       file.onchange = async () => {
-        draft.file = null; fileInfo.textContent = '';
+        draft.file = null; showFile(null);
         const f = file.files[0]; if (!f) return;
         if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type)) { fileInfo.textContent = 'Seulement une image (JPEG, PNG, WebP) ou un PDF.'; file.value = ''; return; }
         const ready = /^image\//.test(f.type) && f.size > 1.5e6 ? await shrink(f) : f;
         if (ready.size > 5 * 1024 * 1024) { fileInfo.textContent = 'Fichier trop lourd : 5 Mo au plus.'; file.value = ''; return; }
         draft.file = { blob: ready, name: f.name.replace(/[^\w.\- ]+/g, '_').slice(-80), type: ready.type || f.type };
-        fileInfo.textContent = `${f.name} · ${Math.round(ready.size / 1024)} Ko`;
+        showFile(draft.file);
       };
     }
     const opts = el('fieldset', 'msg-opts'); opts.appendChild(el('legend', '', 'Options'));
@@ -324,20 +366,20 @@
       <label class="msg-exp">Disparaît de l’accueil le<input type="date" id="msg-expires"></label>
       <label class="check"><input type="checkbox" id="msg-ack"> Demander une confirmation (« Bien reçu »)</label>
       <label class="check"><input type="checkbox" id="msg-replies" checked> Autoriser les réponses (privées, vers toi)</label>`);
-    form.appendChild(opts);
+    if (bureau) form.appendChild(opts);   // options : bureau seulement (un coach envoie un message simple)
     const err = el('p', 'form-error'); err.setAttribute('role', 'alert'); form.appendChild(err);
     const submit = el('button', 'btn primary wide', edit ? 'Enregistrer' : 'Envoyer'); submit.type = 'submit'; form.appendChild(submit);
     body.appendChild(form);
     if (edit) {
       title.value = edit.title; text.value = edit.body;
-      form.querySelector('#msg-pin').checked = edit.pinned; form.querySelector('#msg-ack').checked = edit.require_ack; form.querySelector('#msg-replies').checked = edit.allow_replies;
-      if (edit.expires_at) form.querySelector('#msg-expires').value = edit.expires_at.slice(0, 10);
+      opts.querySelector('#msg-pin').checked = edit.pinned; opts.querySelector('#msg-ack').checked = edit.require_ack; opts.querySelector('#msg-replies').checked = edit.allow_replies;
+      if (edit.expires_at) opts.querySelector('#msg-expires').value = edit.expires_at.slice(0, 10);
     }
     form.onsubmit = async e => {
       e.preventDefault(); err.textContent = '';
       if (!title.value.trim()) { err.textContent = 'Donne un titre au message.'; return; }
-      const exp = form.querySelector('#msg-expires').value;
-      const common = { pinned: form.querySelector('#msg-pin').checked, expires: exp ? new Date(exp + 'T23:59:00').toISOString() : null, ack: form.querySelector('#msg-ack').checked, replies: form.querySelector('#msg-replies').checked };
+      const exp = opts.querySelector('#msg-expires').value;
+      const common = { pinned: opts.querySelector('#msg-pin').checked, expires: exp ? new Date(exp + 'T23:59:00').toISOString() : null, ack: opts.querySelector('#msg-ack').checked, replies: opts.querySelector('#msg-replies').checked };
       submit.disabled = true;
       try {
         if (edit) {
@@ -418,5 +460,5 @@
     });
   }
 
-  window.RugbyMessages = { render, inbox, openCompose, canWrite };
+  window.RugbyMessages = { render, inbox, openCompose, canWrite, picker };
 })();
