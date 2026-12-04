@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Page introuvable · Rugbeo</title>
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+  /* Page servie par Cloudflare Pages pour toute adresse qui n'existe pas (au lieu de l'appli, qui tournait en boucle). */
+  :root { --bg: #f4f6f1; --panel: #ffffff; --text: #1f2933; --muted: #5f6672; --primary: #0e7a4b; --on-color: #ffffff; --border: #dde3da; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111613; --panel: #1b221d; --text: #e8ece9; --muted: #a3aca6; --primary: #2f9e6a; --border: #2c352f; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+         background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 420px; width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 28px 24px; text-align: center; }
+  img { width: 56px; height: 56px; border-radius: 12px; }
+  h1 { font-size: 22px; margin: 12px 0 8px; }
+  p { margin: 0 0 20px; color: var(--muted); }
+  .actions { display: flex; flex-direction: column; gap: 10px; }
+  a, button { display: block; width: 100%; padding: 12px 20px; border-radius: 10px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+  a.primary { background: var(--primary); color: var(--on-color); border: none; }
+  button, a.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<main>
+  <img src="/icons/icon-192.png" alt="">
+  <h1>Page introuvable</h1>
+  <p>Cette adresse n’existe pas ou n’existe plus. Le lien est peut-être incomplet.</p>
+  <div class="actions">
+    <a class="primary" href="/#/">Retour à l’accueil</a>
+    <a class="secondary" href="/#/agenda">Ouvrir l’agenda</a>
+    <button type="button" id="back">Page précédente</button>
+  </div>
+</main>
+<script>
+  var b = document.getElementById('back');
+  if (history.length > 1) b.onclick = function () { history.back(); }; else b.hidden = true;
+</script>
+</body>
+</html>
