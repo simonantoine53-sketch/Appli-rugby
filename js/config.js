@@ -3,10 +3,10 @@
 
    Deux bases :
    - production : uniquement sur les adresses de PROD_HOSTS ;
-   - test : partout ailleurs (localhost, 127.0.0.1, fichier ouvert en local, aperçus *.pages.dev / *.vercel.app…).
-   Un nouveau nom de domaine de production s'ajoute à PROD_HOSTS ; les aperçus restent sur la base de test sans retouche. */
+   - test : partout ailleurs (localhost, 127.0.0.1, fichier ouvert en local, aperçus de branche <branche>.rugbeo.pages.dev…).
+   Un nouveau nom de domaine de production (ex. rugbeo.fr) s'ajoute à PROD_HOSTS ; les aperçus restent sur la base de test sans retouche. */
 (function () {
-  const PROD_HOSTS = ['simonantoine53-sketch.github.io', 'rugbeo.fr', 'www.rugbeo.fr', 'app.rugbeo.fr'];
+  const PROD_HOSTS = ['rugbeo.pages.dev'];   // Cloudflare Pages, branche main
   const ENVS = {
     prod: {
       supabaseUrl: 'https://rnbsupogbesfngjfykyc.supabase.co',

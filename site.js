@@ -1,4 +1,4 @@
-/* Prépare la version publiée dans _site/ (lancé par .github/workflows/pages.yml, après build.js) :
+/* Prépare la version publiée dans _site/ (lancé par build.js sur Cloudflare Pages) :
    - tous les scripts de index.html regroupés en un seul fichier js/app.js, minifié (moins de fichiers à télécharger) ;
    - la feuille de style et les scripts chargés à la demande minifiés ;
    - la liste du service worker (SHELL) refaite pour ces fichiers.
@@ -7,7 +7,8 @@ const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
 const root = __dirname, out = path.join(root, '_site');
-const SKIP = new Set(['.git', '.github', '.claude', 'node_modules', '_site', 'tests', 'supabase', 'docs']);
+const SKIP = new Set(['.git', '.github', '.claude', 'node_modules', '_site', 'tests', 'supabase', 'docs', 'redirect', 'dist',
+  'build.js', 'site.js', 'wrangler.toml', 'package.json', 'package-lock.json', 'README.md', 'ROADMAP.md', 'CLAUDE.md']);
 
 fs.rmSync(out, { recursive: true, force: true });
 (function copy(dir, to) {

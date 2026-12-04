@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Rugbeo a déménagé</title>
+<link rel="canonical" href="https://rugbeo.pages.dev/">
+<style>
+  :root { --bg: #f4f6f1; --panel: #ffffff; --text: #1f2933; --muted: #5f6672; --primary: #0e7a4b; --on-color: #ffffff; --border: #dde3da; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111613; --panel: #1b221d; --text: #e8ece9; --muted: #a3aca6; --primary: #2f9e6a; --border: #2c352f; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+         background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 420px; width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 24px; text-align: center; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p { margin: 0 0 12px; color: var(--muted); }
+  a.btn { display: inline-block; margin-top: 8px; padding: 12px 20px; border-radius: 10px; background: var(--primary); color: var(--on-color); text-decoration: none; font-weight: 600; }
+  .addr { font-weight: 600; color: var(--text); word-break: break-all; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rugbeo a déménagé</h1>
+  <p>L’appli est maintenant à l’adresse <span class="addr">rugbeo.pages.dev</span>.</p>
+  <p id="redirecting">Redirection en cours…</p>
+  <div id="installed" hidden>
+    <p>Tu utilises l’appli installée sur ton écran d’accueil : ouvre la nouvelle adresse, reconnecte-toi, puis ajoute-la de nouveau à ton écran d’accueil (et supprime l’ancienne icône). Pense à réactiver les notifications.</p>
+  </div>
+  <a class="btn" id="go" href="https://rugbeo.pages.dev/">Ouvrir Rugbeo</a>
+</main>
+<script>
+/* Ancienne adresse (GitHub Pages) → nouvelle (Cloudflare Pages), en gardant le chemin, les paramètres et le lien (#/…).
+   On retire aussi l'ancien service worker et son cache, pour que l'ancienne version de l'appli ne s'affiche plus. */
+(function () {
+  var NEW = 'https://rugbeo.pages.dev';
+  var path = location.pathname.replace(/^\/Appli-rugby(?=\/|$)/i, '') || '/';
+  var target = NEW + path + location.search + location.hash;
+  document.getElementById('go').href = target;
+  var cleanup = [];
+  try {
+    if (navigator.serviceWorker) cleanup.push(navigator.serviceWorker.getRegistrations().then(function (list) { return Promise.all(list.map(function (r) { return r.unregister(); })); }));
+    if (window.caches) cleanup.push(caches.keys().then(function (keys) { return Promise.all(keys.map(function (k) { return caches.delete(k); })); }));
+  } catch (e) { /* ignore */ }
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var done = Promise.all(cleanup).catch(function () {});
+  if (standalone) {   // appli installée : on explique, la personne touche le bouton
+    document.getElementById('redirecting').hidden = true;
+    document.getElementById('installed').hidden = false;
+    return;
+  }
+  done.then(function () { location.replace(target); });
+  setTimeout(function () { location.replace(target); }, 1500);   // au cas où le nettoyage traîne
+})();
+</script>
+</body>
+</html>

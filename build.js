@@ -23,3 +23,9 @@ html = html.replace(/<script src="([^"?]+)[^"]*"><\/script>/g, (m, src) =>
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(root, 'dist', 'appli-rugby.html'), html);
 console.log('dist/appli-rugby.html généré (' + Math.round(html.length / 1024) + ' Ko)');
+
+// Sur Cloudflare Pages (variable CF_PAGES) : version publiée allégée dans _site/ (site.js), dossier publié d'après wrangler.toml
+if (process.env.CF_PAGES) {
+  require('child_process').execSync('npm install --no-save --no-package-lock esbuild@0.24.0', { stdio: 'inherit', cwd: root });
+  require('./site.js');
+}

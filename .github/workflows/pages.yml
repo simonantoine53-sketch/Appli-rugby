@@ -1,10 +1,12 @@
-# Déploie l'éditeur sur GitHub Pages à chaque push sur main.
-# L'étape configure-pages active Pages automatiquement si ce n'est pas déjà fait.
-name: Déployer sur GitHub Pages
+# Ancienne adresse GitHub Pages (simonantoine53-sketch.github.io/Appli-rugby) : l'appli est désormais sur Cloudflare Pages
+# (https://rugbeo.pages.dev, déployée par Cloudflare à chaque push). Ici on ne publie plus que la page de redirection
+# (dossier redirect/), qui garde le chemin, les paramètres et le lien #/…, et retire l'ancien service worker.
+name: Redirection GitHub Pages vers Cloudflare
 
 on:
   push:
     branches: [main]
+    paths: ['redirect/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -25,15 +27,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      # Version publiée allégée : scripts regroupés et minifiés dans _site/ (voir site.js)
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install --no-save esbuild@0.24.0 && node site.js
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: redirect
       - id: deployment
         uses: actions/deploy-pages@v4

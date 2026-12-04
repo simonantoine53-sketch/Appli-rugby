@@ -1,0 +1,5 @@
+# Cloudflare Pages (projet « rugbeo ») : la commande de build (réglée sur Cloudflare) est « node build.js » ;
+# sur Cloudflare, build.js prépare la version publiée allégée dans _site/ (voir site.js), seul dossier mis en ligne.
+name = "rugbeo"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "_site"

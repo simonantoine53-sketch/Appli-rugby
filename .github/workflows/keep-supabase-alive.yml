@@ -1,0 +1,35 @@
+# Garde les deux bases Supabase (production et test) actives : sur l'offre gratuite, un projet sans activité
+# pendant 7 jours est mis en pause. Tous les 3 jours, un appel à la fonction public.keep_alive() (migration 0040).
+# Secrets GitHub (Settings › Secrets and variables › Actions) : SUPABASE_PROD_URL, SUPABASE_PROD_KEY,
+# SUPABASE_TEST_URL, SUPABASE_TEST_KEY (clés « publishable » de js/config.js, jamais la clé service).
+name: Garder Supabase actif
+
+on:
+  schedule:
+    - cron: '23 5 */3 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        base: [PROD, TEST]
+    steps:
+      - name: Appel de la base ${{ matrix.base }}
+        env:
+          URL: ${{ secrets[format('SUPABASE_{0}_URL', matrix.base)] }}
+          KEY: ${{ secrets[format('SUPABASE_{0}_KEY', matrix.base)] }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "::error::Secrets SUPABASE_${{ matrix.base }}_URL / _KEY absents"; exit 1; fi
+          for i in 1 2 3; do
+            code=$(curl -s -o /tmp/out -w '%{http_code}' -X POST "$URL/rest/v1/rpc/keep_alive" \
+              -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}') || code=000
+            echo "Essai $i : HTTP $code $(cat /tmp/out 2>/dev/null)"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          exit 1

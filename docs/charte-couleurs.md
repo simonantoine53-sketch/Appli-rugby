@@ -2,7 +2,7 @@
 
 Version minimale pour garder l'appli cohérente en attendant la vraie charte graphique.
 Toutes les couleurs sont des variables CSS définies en haut de `css/style.css` (`:root`).
-Aperçu visuel : ouvrir `charte.html` (en ligne : `/Appli-rugby/charte.html`).
+Aperçu visuel : ouvrir `charte.html` (en ligne : `https://rugbeo.pages.dev/charte.html`).
 
 ## La règle d'or
 

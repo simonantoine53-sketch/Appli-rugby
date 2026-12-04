@@ -36,7 +36,7 @@ js/export.js    génération des images d'animation, encodeur GIF, vidéo WebM
 js/editor.js    état, interactions, étapes, aperçu, sauvegarde
 ```
 
-**Mise en ligne allégée** : à chaque push sur `main`, GitHub lance `site.js`, qui prépare `_site/` (la version publiée). Les scripts de `js/` y sont regroupés dans un seul `js/app.js` et minifiés, ainsi que la feuille de style ; la liste du service worker suit. Le code du dépôt reste lisible. Pour vérifier en local : `npm install --no-save esbuild@0.24.0 && node site.js`, puis servir `_site/`. Mesure du 22 octobre 2026 (visiteur, 1re ouverture) : 6 fichiers au lieu de 31, 189 Ko au lieu de 254 Ko, 2,6 s au lieu de 3,5 s en 3G. L'écran de démarrage (`#boot` dans `index.html`, styles en tête de page) s'affiche avant le reste et dit « Connexion lente » ou « Pas de réseau ».
+**Mise en ligne allégée (Cloudflare Pages)** : à chaque push, Cloudflare lance `node build.js`, qui (variable `CF_PAGES`) lance `site.js`, qui prépare `_site/` (la version publiée, seul dossier mis en ligne d'après `wrangler.toml` : ni `tests/`, ni `supabase/`, ni `docs/`). `main` → `https://rugbeo.pages.dev` (production) ; autre branche → `https://<branche>.rugbeo.pages.dev` (base de test). L'ancienne adresse GitHub Pages ne publie plus que `redirect/` (redirection avec chemin, paramètres et #/…, et retrait de l'ancien service worker). Les deux bases sont gardées actives par `.github/workflows/keep-supabase-alive.yml` (tous les 3 jours). Les scripts de `js/` y sont regroupés dans un seul `js/app.js` et minifiés, ainsi que la feuille de style ; la liste du service worker suit. Le code du dépôt reste lisible. Pour vérifier en local : `npm install --no-save esbuild@0.24.0 && node site.js`, puis servir `_site/`. Mesure du 22 octobre 2026 (visiteur, 1re ouverture) : 6 fichiers au lieu de 31, 189 Ko au lieu de 254 Ko, 2,6 s au lieu de 3,5 s en 3G. L'écran de démarrage (`#boot` dans `index.html`, styles en tête de page) s'affiche avant le reste et dit « Connexion lente » ou « Pas de réseau ».
 
 ## Format des données
 
@@ -48,7 +48,7 @@ Les objets d'une étape à l'autre partagent le même `id`, ce qui permet d'anim
 | | Production | Test |
 |---|---|---|
 | Projet Supabase | `rnbsupogbesfngjfykyc` (Appli Rugby Strat) | `qrldtcbzsewvjdrzzsdf` (rugbeo-test) |
-| Utilisée sur | `simonantoine53-sketch.github.io` (et plus tard `rugbeo.fr`) | tout le reste : localhost, 127.0.0.1, fichier local, aperçus `*.pages.dev` / `*.vercel.app` |
+| Utilisée sur | `rugbeo.pages.dev` (Cloudflare Pages, branche `main`) | tout le reste : localhost, 127.0.0.1, fichier local, aperçus de branche `<branche>.rugbeo.pages.dev` |
 | Repère | aucun | bandeau orange « Environnement de test » |
 
 Le choix est automatique (`js/config.js`, liste `PROD_HOSTS`). Un futur nom de domaine de production s'ajoute à cette liste ; les déploiements d'aperçu (une adresse par branche) restent sur la base de test sans retouche. Les clés « publishable » et VAPID publiques sont publiques par conception ; la clé « service » et les clés VAPID privées ne vont jamais dans le dépôt (elles sont dans la table `app_secrets` de chaque base).
