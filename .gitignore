@@ -3,3 +3,11 @@
 tests/out/
 node_modules/
 _site/
+
+# Pipeline clips : ses agents et commandes sont versionnés, pas son état local
+!clips-pipeline/.claude/
+clips-pipeline/state/runs/*.json
+clips-pipeline/state/queue/
+clips-pipeline/state/renders/
+clips-pipeline/sources/inbox.txt
+clips-pipeline/sources/transcripts/*.txt

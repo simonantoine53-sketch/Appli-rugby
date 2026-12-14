@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
 const root = __dirname, out = path.join(root, '_site');
-const SKIP = new Set(['.git', '.github', '.claude', 'node_modules', '_site', 'tests', 'supabase', 'docs', 'redirect', 'dist',
+const SKIP = new Set(['.git', '.github', '.claude', 'node_modules', '_site', 'tests', 'supabase', 'docs', 'redirect', 'dist', 'clips-pipeline',
   'build.js', 'site.js', 'wrangler.toml', 'package.json', 'package-lock.json', 'README.md', 'ROADMAP.md', 'CLAUDE.md']);
 
 fs.rmSync(out, { recursive: true, force: true });

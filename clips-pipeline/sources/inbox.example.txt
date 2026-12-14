@@ -1,0 +1,4 @@
+# Copie ce fichier en inbox.txt (ignoré par git) : une URL par ligne.
+# Options après « | » : rights=owner|clipping_program|licensed|unknown, title=…
+# Transcription : sources/transcripts/<id>.txt, où <id> = node scripts/state.js id <url>
+https://www.youtube.com/watch?v=XXXXXXXXXXX | rights=owner | title=Exemple

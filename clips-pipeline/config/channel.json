@@ -1,0 +1,12 @@
+{
+  "name": "À définir",
+  "theme": "rugby (temps forts, coulisses, réactions)",
+  "audience": "fans de rugby 18-35 ans, francophones",
+  "language": "fr",
+  "tone": "énergique, direct, tutoiement, une pointe d'humour, jamais moqueur envers un joueur",
+  "target_duration_s": [30, 60],
+  "format": "9:16 vertical, sous-titres incrustés",
+  "hook_max_s": 3,
+  "banned": ["clickbait mensonger", "rumeur présentée comme un fait", "insulte", "blessure montrée en boucle"],
+  "cta": "Abonne-toi pour la suite"
+}
