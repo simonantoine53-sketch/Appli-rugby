@@ -898,6 +898,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
   .admin-table td { border: none; padding: 3px 12px; display: flex; gap: 10px; }
   .admin-table td::before { content: attr(data-label); flex: 0 0 38%; color: var(--muted); font-size: 12px; }
   .admin-table td:last-child::before { content: none; }
+  .admin-table.keep-labels td:last-child::before { content: attr(data-label); }
   .admin-grid { grid-template-columns: 1fr; }
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .kpi strong { font-size: 20px; }
@@ -2907,7 +2908,7 @@ details.msg-stats[open] { background: var(--panel); border: 1px solid var(--bord
           <tr><td><strong>Messages du bureau et des coachs</strong> : titre, texte, pièce jointe éventuelle (image ou PDF), date de lecture, « Bien reçu », réponses privées</td><td>Informer les membres du club et de l’équipe, savoir qui a lu, permettre une réponse à l’expéditeur</td><td>Exécution du service</td></tr>
           <tr><td><strong>Discussions entre joueurs</strong> (si le bureau du club les active, adultes seulement) : participants, messages, date de lecture, discussions coupées ou quittées, personnes bloquées, confirmation « 18 ans ou plus », messages signalés avec les messages juste avant</td><td>Permettre aux membres adultes du club de s’écrire, protéger contre les abus (signalement, blocage)</td><td>Exécution du service ; intérêt légitime pour les signalements</td></tr>
           <tr><td><strong>Notifications</strong> : adresse technique de votre appareil</td><td>Vous prévenir des convocations, compos, stratégies, messages et demandes d’adhésion</td><td>Votre consentement (autorisation de l’appareil)</td></tr>
-          <tr><td><strong>Mesure d’audience anonyme</strong> : onglet ouvert, origine du clic (barre du bas, tuile, notification), téléphone ou ordinateur, appli installée ou non, <strong>sans aucun identifiant</strong> ; nombre de personnes actives par jour, semaine et mois</td><td>Savoir quelles parties de l’appli servent, sans savoir qui fait quoi</td><td>Intérêt légitime (mesure d’audience dispensée de consentement selon la CNIL) ; vous pouvez vous y opposer (onglet Cookies)</td></tr>
+          <tr><td><strong>Mesure d’audience anonyme</strong> : onglet ouvert, origine du clic (barre du bas, tuile, notification), téléphone ou ordinateur, appli installée ou non, temps de chargement de l’appli, <strong>sans aucun identifiant</strong> ; nombre de personnes actives par jour, semaine et mois</td><td>Savoir quelles parties de l’appli servent et si elle est assez rapide, sans savoir qui fait quoi</td><td>Intérêt légitime (mesure d’audience dispensée de consentement selon la CNIL) ; vous pouvez vous y opposer (onglet Cookies)</td></tr>
           <tr><td><strong>Date de votre dernière activité</strong></td><td>Compter les personnes actives (seuls des totaux sont gardés) et supprimer les comptes inutilisés depuis 3 ans</td><td>Intérêt légitime</td></tr>
           <tr><td><strong>Mesure d’usage détaillée</strong> : temps passé par onglet, fonctions utilisées (exports, relances, impressions…), liés à votre compte</td><td>Comprendre en détail ce qui sert et améliorer l’appli</td><td>Votre consentement (bandeau, modifiable à tout moment)</td></tr>
           <tr><td><strong>Erreurs techniques et sécurité</strong> : message d’erreur, navigateur, version, essais de code d’invitation</td><td>Corriger les bugs, empêcher les abus (essais de codes, envois massifs)</td><td>Intérêt légitime (faire fonctionner et sécuriser l’appli)</td></tr>
@@ -2992,7 +2993,7 @@ details.msg-stats[open] { background: var(--panel); border: 1px solid var(--bord
         <li>votre choix sur la mesure d’usage.</li>
       </ul>
       <h4>Mesure d’audience anonyme</h4>
-      <p>L’appli compte les onglets ouverts et le nombre de personnes actives, <strong>sans aucun identifiant</strong> : nous savons par exemple que l’Agenda a été ouvert 120 fois cette semaine, que la démo a été ouverte 30 fois, ou combien de fois le logo d’un partenaire du club a été vu et touché, jamais par qui. La CNIL dispense ce type de mesure de consentement ; vous pouvez tout de même vous y opposer :</p>
+      <p>L’appli compte les onglets ouverts et le nombre de personnes actives, <strong>sans aucun identifiant</strong> : nous savons par exemple que l’Agenda a été ouvert 120 fois cette semaine, que la démo a été ouverte 30 fois, ou combien de fois le logo d’un partenaire du club a été vu et touché, jamais par qui. Elle mesure aussi, de la même façon, le temps que met l’appli à s’afficher et à réagir (gardé 90 jours). La CNIL dispense ce type de mesure de consentement ; vous pouvez tout de même vous y opposer :</p>
       <p><button type="button" class="btn outline small" data-anon-toggle></button> <span class="muted small" data-anon-state></span></p>
       <h4>Mesure d’usage détaillée : seulement avec votre accord</h4>
       <p>Si vous l’acceptez, l’appli enregistre les pages et fonctions utilisées et la durée des visites, liées à votre compte, pour comprendre ce qui sert et l’améliorer. Ces données restent chez nous, ne servent jamais à la publicité et sont effacées après 13 mois. Refuser ne change rien au fonctionnement de l’appli.</p>
@@ -8465,6 +8466,30 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
   window.addEventListener('hashchange', onView);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pageTime(); flush(); } else { pageSince = Date.now(); if (loggedIn()) touchActivity(A.user().id); } });
   setTimeout(onView, 1500);
+  /* ---------- Vitesse chez les vrais utilisateurs (anonyme, comme le compteur d'onglets) ----------
+     Une fois par ouverture : LCP (affichage du contenu principal), INP (réactivité au toucher, ici le pire délai),
+     CLS (sauts de mise en page), et temps « agenda utilisable » si l'appli s'ouvre sur l'agenda sans qu'on touche à rien. */
+  const perf = { lcp: null, inp: 0, cls: 0, ready: null, touched: false, sent: false };
+  try {
+    new PerformanceObserver(l => { const e = l.getEntries().pop(); if (e) perf.lcp = Math.round(e.startTime); }).observe({ type: 'largest-contentful-paint', buffered: true });
+    new PerformanceObserver(l => l.getEntries().forEach(e => { if (!e.hadRecentInput) perf.cls += e.value; })).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.interactionId) perf.inp = Math.max(perf.inp, Math.round(e.duration)); })).observe({ type: 'event', buffered: true, durationThreshold: 16 });
+  } catch (e) { /* navigateur sans ces mesures (Safari pour LCP et INP) : on envoie ce qu'on a */ }
+  addEventListener('pointerdown', () => { perf.touched = true; }, { capture: true, once: true });
+  window.RugbyPerf = { ready: page => { if (perf.ready == null && !perf.touched && page === 'agenda') perf.ready = Math.round(performance.now()); } };
+  function sendPerf() {
+    if (perf.sent || !anonOk() || (window.RugbyDemo && window.RugbyDemo.isOn())) return;
+    const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (nav && nav.type === 'back_forward') return;
+    perf.sent = true;
+    const cfg = window.RUGBY_CONFIG || {};
+    const body = { p_device: device(), p_installed: installed(), p_lcp: perf.lcp, p_inp: perf.inp || null, p_cls: Math.round(perf.cls * 1000) / 1000, p_ready: perf.ready };
+    // keepalive : la mesure part même si l'appli se ferme à ce moment-là
+    try { fetch(cfg.supabaseUrl + '/rest/v1/rpc/count_perf', { method: 'POST', keepalive: true, headers: { apikey: cfg.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {}); } catch (e) { /* ignore */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sendPerf(); });
+  setTimeout(sendPerf, 30000);   // appli restée ouverte : on envoie après 30 s
+
   // Personne active aujourd'hui : une fois par jour et par appareil (compteurs anonymes + date de dernière activité)
   function touchActivity(uid) {
     const today = new Date().toISOString().slice(0, 10), key = 'rs-active-' + uid;
@@ -8631,12 +8656,13 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
   let period = 12;
 
   async function renderOverview() {
-    const [m, pend, demo, spons, noPush] = await Promise.all([
+    const [m, pend, demo, spons, noPush, speed] = await Promise.all([
       sb.rpc('admin_metrics', { p_weeks: period }).then(must),
       sb.from('team_members').select('user_id', { count: 'exact', head: true }).eq('status', 'pending'),
       sb.rpc('admin_demo_stats', { p_weeks: period }).then(r => r.data || null),
       sb.rpc('admin_sponsor_stats', { p_weeks: period }).then(r => r.data || null),
-      sb.rpc('admin_push_missing').then(r => r.data || null)
+      sb.rpc('admin_push_missing').then(r => r.data || null),
+      sb.rpc('admin_perf_stats', { p_weeks: period }).then(r => r.data || null)
     ]);
     cache.feedbackNew = m.feedback_new; cache.pending = pend.count || 0;
     const W = m.weeks || [];
@@ -8697,6 +8723,22 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       });
       tb.appendChild(body); box.appendChild(tb);
       const g = el('div', 'admin-grid'); g.appendChild(box); out.push(g);
+    }
+
+    // Vitesse chez les vrais utilisateurs
+    if (speed) {
+      const box = el('div', 'admin-card wide');
+      box.appendChild(el('h4', '', 'Vitesse chez les utilisateurs'));
+      box.appendChild(el('p', 'muted small dash-note', 'Mesure anonyme à chaque ouverture, sur la période. Médiane, puis entre parenthèses le temps que vivent les 25 % les plus lents. Repères : affichage sous 2,5 s, réaction au toucher sous 200 ms, sauts de page sous 0,1. iPhone : seulement les sauts de page et l’agenda (Safari ne donne pas les autres).'));
+      const sec = v => v == null ? '–' : (v / 1000).toFixed(1).replace('.', ',') + ' s';
+      const ms = v => v == null ? '–' : Math.round(v) + ' ms';
+      const cl = v => v == null ? '–' : (+v).toFixed(2).replace('.', ',');
+      const cell = (a, f) => a && a[2] ? `${f(a[0])} <span class="muted">(${f(a[1])})</span>` : '–';
+      const rows = [['mobile', 'Téléphone'], ['desktop', 'Ordinateur']].filter(([k]) => speed[k]).map(([k, label]) => { const d = speed[k];
+        return [label + ` <span class="muted">· ${d.n} ouverture(s)</span>`, cell(d.lcp, sec), cell(d.ready, sec), cell(d.inp, ms), cell(d.cls, cl)]; });
+      const tv = table(['Appareil', 'Affichage (LCP)', 'Agenda utilisable', 'Réaction au toucher (INP)', 'Sauts de page (CLS)'], rows);
+      tv.querySelector('table').classList.add('keep-labels'); box.appendChild(tv);
+      const gs = el('div', 'admin-grid'); gs.appendChild(box); out.push(gs);
     }
 
     // 2. Onglets
@@ -9334,6 +9376,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     const [resp, team_] = await Promise.all([responsesFor(evs.filter(e => e.source !== 'club').map(e => e.id)), members(team.id)]);
     if (my !== seq) return;
     list.replaceChildren();
+    if (window.RugbyPerf) setTimeout(() => window.RugbyPerf.ready('agenda'), 0);
     if (!evs.length) {
       const empty = el('div', 'soon-card agenda-empty', tab === 'next'
         ? (staff ? '<h2>Rien de prévu</h2><p>Crée le prochain entraînement ou match. Tes joueurs sont prévenus et répondent présent, peut-être ou absent en un appui.</p>' : '<h2>Rien de prévu</h2><p>Les matchs et entraînements apparaîtront ici dès que le coach les aura créés.</p>')

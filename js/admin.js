@@ -140,6 +140,30 @@
   window.addEventListener('hashchange', onView);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pageTime(); flush(); } else { pageSince = Date.now(); if (loggedIn()) touchActivity(A.user().id); } });
   setTimeout(onView, 1500);
+  /* ---------- Vitesse chez les vrais utilisateurs (anonyme, comme le compteur d'onglets) ----------
+     Une fois par ouverture : LCP (affichage du contenu principal), INP (réactivité au toucher, ici le pire délai),
+     CLS (sauts de mise en page), et temps « agenda utilisable » si l'appli s'ouvre sur l'agenda sans qu'on touche à rien. */
+  const perf = { lcp: null, inp: 0, cls: 0, ready: null, touched: false, sent: false };
+  try {
+    new PerformanceObserver(l => { const e = l.getEntries().pop(); if (e) perf.lcp = Math.round(e.startTime); }).observe({ type: 'largest-contentful-paint', buffered: true });
+    new PerformanceObserver(l => l.getEntries().forEach(e => { if (!e.hadRecentInput) perf.cls += e.value; })).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.interactionId) perf.inp = Math.max(perf.inp, Math.round(e.duration)); })).observe({ type: 'event', buffered: true, durationThreshold: 16 });
+  } catch (e) { /* navigateur sans ces mesures (Safari pour LCP et INP) : on envoie ce qu'on a */ }
+  addEventListener('pointerdown', () => { perf.touched = true; }, { capture: true, once: true });
+  window.RugbyPerf = { ready: page => { if (perf.ready == null && !perf.touched && page === 'agenda') perf.ready = Math.round(performance.now()); } };
+  function sendPerf() {
+    if (perf.sent || !anonOk() || (window.RugbyDemo && window.RugbyDemo.isOn())) return;
+    const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (nav && nav.type === 'back_forward') return;
+    perf.sent = true;
+    const cfg = window.RUGBY_CONFIG || {};
+    const body = { p_device: device(), p_installed: installed(), p_lcp: perf.lcp, p_inp: perf.inp || null, p_cls: Math.round(perf.cls * 1000) / 1000, p_ready: perf.ready };
+    // keepalive : la mesure part même si l'appli se ferme à ce moment-là
+    try { fetch(cfg.supabaseUrl + '/rest/v1/rpc/count_perf', { method: 'POST', keepalive: true, headers: { apikey: cfg.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {}); } catch (e) { /* ignore */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sendPerf(); });
+  setTimeout(sendPerf, 30000);   // appli restée ouverte : on envoie après 30 s
+
   // Personne active aujourd'hui : une fois par jour et par appareil (compteurs anonymes + date de dernière activité)
   function touchActivity(uid) {
     const today = new Date().toISOString().slice(0, 10), key = 'rs-active-' + uid;
@@ -306,12 +330,13 @@
   let period = 12;
 
   async function renderOverview() {
-    const [m, pend, demo, spons, noPush] = await Promise.all([
+    const [m, pend, demo, spons, noPush, speed] = await Promise.all([
       sb.rpc('admin_metrics', { p_weeks: period }).then(must),
       sb.from('team_members').select('user_id', { count: 'exact', head: true }).eq('status', 'pending'),
       sb.rpc('admin_demo_stats', { p_weeks: period }).then(r => r.data || null),
       sb.rpc('admin_sponsor_stats', { p_weeks: period }).then(r => r.data || null),
-      sb.rpc('admin_push_missing').then(r => r.data || null)
+      sb.rpc('admin_push_missing').then(r => r.data || null),
+      sb.rpc('admin_perf_stats', { p_weeks: period }).then(r => r.data || null)
     ]);
     cache.feedbackNew = m.feedback_new; cache.pending = pend.count || 0;
     const W = m.weeks || [];
@@ -372,6 +397,22 @@
       });
       tb.appendChild(body); box.appendChild(tb);
       const g = el('div', 'admin-grid'); g.appendChild(box); out.push(g);
+    }
+
+    // Vitesse chez les vrais utilisateurs
+    if (speed) {
+      const box = el('div', 'admin-card wide');
+      box.appendChild(el('h4', '', 'Vitesse chez les utilisateurs'));
+      box.appendChild(el('p', 'muted small dash-note', 'Mesure anonyme à chaque ouverture, sur la période. Médiane, puis entre parenthèses le temps que vivent les 25 % les plus lents. Repères : affichage sous 2,5 s, réaction au toucher sous 200 ms, sauts de page sous 0,1. iPhone : seulement les sauts de page et l’agenda (Safari ne donne pas les autres).'));
+      const sec = v => v == null ? '–' : (v / 1000).toFixed(1).replace('.', ',') + ' s';
+      const ms = v => v == null ? '–' : Math.round(v) + ' ms';
+      const cl = v => v == null ? '–' : (+v).toFixed(2).replace('.', ',');
+      const cell = (a, f) => a && a[2] ? `${f(a[0])} <span class="muted">(${f(a[1])})</span>` : '–';
+      const rows = [['mobile', 'Téléphone'], ['desktop', 'Ordinateur']].filter(([k]) => speed[k]).map(([k, label]) => { const d = speed[k];
+        return [label + ` <span class="muted">· ${d.n} ouverture(s)</span>`, cell(d.lcp, sec), cell(d.ready, sec), cell(d.inp, ms), cell(d.cls, cl)]; });
+      const tv = table(['Appareil', 'Affichage (LCP)', 'Agenda utilisable', 'Réaction au toucher (INP)', 'Sauts de page (CLS)'], rows);
+      tv.querySelector('table').classList.add('keep-labels'); box.appendChild(tv);
+      const gs = el('div', 'admin-grid'); gs.appendChild(box); out.push(gs);
     }
 
     // 2. Onglets

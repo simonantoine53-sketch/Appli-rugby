@@ -821,6 +821,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
   .admin-table td { border: none; padding: 3px 12px; display: flex; gap: 10px; }
   .admin-table td::before { content: attr(data-label); flex: 0 0 38%; color: var(--muted); font-size: 12px; }
   .admin-table td:last-child::before { content: none; }
+  .admin-table.keep-labels td:last-child::before { content: attr(data-label); }
   .admin-grid { grid-template-columns: 1fr; }
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .kpi strong { font-size: 20px; }

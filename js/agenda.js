@@ -219,6 +219,7 @@
     const [resp, team_] = await Promise.all([responsesFor(evs.filter(e => e.source !== 'club').map(e => e.id)), members(team.id)]);
     if (my !== seq) return;
     list.replaceChildren();
+    if (window.RugbyPerf) setTimeout(() => window.RugbyPerf.ready('agenda'), 0);
     if (!evs.length) {
       const empty = el('div', 'soon-card agenda-empty', tab === 'next'
         ? (staff ? '<h2>Rien de prévu</h2><p>Crée le prochain entraînement ou match. Tes joueurs sont prévenus et répondent présent, peut-être ou absent en un appui.</p>' : '<h2>Rien de prévu</h2><p>Les matchs et entraînements apparaîtront ici dès que le coach les aura créés.</p>')
