@@ -1426,6 +1426,10 @@ label.check input { margin-top: 2px; flex: 0 0 auto; }
 .dash-section p { margin: 2px 0 0; }
 .dash-step { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-dark); font-weight: 700; font-size: 14px; }
 .dash-note { margin: -4px 0 8px; }
+.push-club { margin: 14px 0 6px; font-size: 0.95rem; }
+.push-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 16px; }
+.push-list li { padding: 7px 0; border-bottom: 1px solid var(--border); }
+.push-list li > small:last-child { display: block; }
 .dash-chart { width: 100%; }
 .dash-svg { width: 100%; height: auto; display: block; }
 .dash-grid { stroke: var(--chart-grid); stroke-width: 1; }
@@ -8593,11 +8597,12 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
   let period = 12;
 
   async function renderOverview() {
-    const [m, pend, demo, spons] = await Promise.all([
+    const [m, pend, demo, spons, noPush] = await Promise.all([
       sb.rpc('admin_metrics', { p_weeks: period }).then(must),
       sb.from('team_members').select('user_id', { count: 'exact', head: true }).eq('status', 'pending'),
       sb.rpc('admin_demo_stats', { p_weeks: period }).then(r => r.data || null),
-      sb.rpc('admin_sponsor_stats', { p_weeks: period }).then(r => r.data || null)
+      sb.rpc('admin_sponsor_stats', { p_weeks: period }).then(r => r.data || null),
+      sb.rpc('admin_push_missing').then(r => r.data || null)
     ]);
     cache.feedbackNew = m.feedback_new; cache.pending = pend.count || 0;
     const W = m.weeks || [];
@@ -8689,6 +8694,21 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       kpi('Notifications activées', pct(m.push.users, m.push.total), `${m.push.users} compte(s) sur ${m.push.total}`)
     );
     out.push(g3);
+    // Qui n'a pas activé les notifications (pour savoir qui relancer), par club
+    if (noPush) {
+      const box = el('div', 'admin-card wide');
+      box.appendChild(el('h4', '', 'Pas de notifications'));
+      box.appendChild(el('p', 'muted small dash-note', 'Membres sans aucun appareil abonné, par club. Un jeune compte comme activé si son parent les a activées. Dernière visite : jour de la dernière ouverture de l’appli (celle du parent pour un jeune).'));
+      if (!noPush.length) box.appendChild(el('p', '', 'Tout le monde a activé les notifications.'));
+      noPush.forEach(c => {
+        box.appendChild(el('h5', 'push-club', `${esc(c.club)} <span class="muted">· ${c.people.length} sur ${c.total} sans notifications</span>`));
+        const ul = el('ul', 'push-list');
+        c.people.forEach(p => ul.appendChild(el('li', '', `<strong>${esc(p.name)}</strong>${p.guardian ? ` <small class="muted">(parent : ${esc(p.guardian)})</small>` : ''}`
+          + `<small class="muted">${p.teams ? esc(p.teams) : 'Club seulement'} · ${p.last ? 'dernière visite le ' + fmtDay(p.last) : 'aucune visite'}</small>`)));
+        box.appendChild(ul);
+      });
+      const gp = el('div', 'admin-grid'); gp.appendChild(box); out.push(gp);
+    }
     const c3 = el('div', 'admin-grid');
     c3.append(
       weekChart('Stratégies créées et publiées', W, [{ name: 'Créées', values: st.created, color: 'var(--chart-1)' }, { name: 'Publiées', values: st.published, color: 'var(--chart-2)' }]),

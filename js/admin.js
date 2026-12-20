@@ -306,11 +306,12 @@
   let period = 12;
 
   async function renderOverview() {
-    const [m, pend, demo, spons] = await Promise.all([
+    const [m, pend, demo, spons, noPush] = await Promise.all([
       sb.rpc('admin_metrics', { p_weeks: period }).then(must),
       sb.from('team_members').select('user_id', { count: 'exact', head: true }).eq('status', 'pending'),
       sb.rpc('admin_demo_stats', { p_weeks: period }).then(r => r.data || null),
-      sb.rpc('admin_sponsor_stats', { p_weeks: period }).then(r => r.data || null)
+      sb.rpc('admin_sponsor_stats', { p_weeks: period }).then(r => r.data || null),
+      sb.rpc('admin_push_missing').then(r => r.data || null)
     ]);
     cache.feedbackNew = m.feedback_new; cache.pending = pend.count || 0;
     const W = m.weeks || [];
@@ -402,6 +403,21 @@
       kpi('Notifications activées', pct(m.push.users, m.push.total), `${m.push.users} compte(s) sur ${m.push.total}`)
     );
     out.push(g3);
+    // Qui n'a pas activé les notifications (pour savoir qui relancer), par club
+    if (noPush) {
+      const box = el('div', 'admin-card wide');
+      box.appendChild(el('h4', '', 'Pas de notifications'));
+      box.appendChild(el('p', 'muted small dash-note', 'Membres sans aucun appareil abonné, par club. Un jeune compte comme activé si son parent les a activées. Dernière visite : jour de la dernière ouverture de l’appli (celle du parent pour un jeune).'));
+      if (!noPush.length) box.appendChild(el('p', '', 'Tout le monde a activé les notifications.'));
+      noPush.forEach(c => {
+        box.appendChild(el('h5', 'push-club', `${esc(c.club)} <span class="muted">· ${c.people.length} sur ${c.total} sans notifications</span>`));
+        const ul = el('ul', 'push-list');
+        c.people.forEach(p => ul.appendChild(el('li', '', `<strong>${esc(p.name)}</strong>${p.guardian ? ` <small class="muted">(parent : ${esc(p.guardian)})</small>` : ''}`
+          + `<small class="muted">${p.teams ? esc(p.teams) : 'Club seulement'} · ${p.last ? 'dernière visite le ' + fmtDay(p.last) : 'aucune visite'}</small>`)));
+        box.appendChild(ul);
+      });
+      const gp = el('div', 'admin-grid'); gp.appendChild(box); out.push(gp);
+    }
     const c3 = el('div', 'admin-grid');
     c3.append(
       weekChart('Stratégies créées et publiées', W, [{ name: 'Créées', values: st.created, color: 'var(--chart-1)' }, { name: 'Publiées', values: st.published, color: 'var(--chart-2)' }]),
