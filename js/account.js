@@ -104,6 +104,8 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     let afterDemo = null; try { afterDemo = sessionStorage.getItem('rs-after-demo'); sessionStorage.removeItem('rs-after-demo'); } catch (e) { /* ignore */ }
     if (afterDemo === 'signup' && !S.user) openAuth('signup');
     if (window.RugbyAdmin) window.RugbyAdmin.onSession();
+    // Relance « Active les notifications » du super-admin : fenêtre peu après l'ouverture
+    if (S.user) setTimeout(() => { if (window.RugbyPush && window.RugbyPush.nudgeOnOpen) window.RugbyPush.nudgeOnOpen(); }, 2500);
   }
   sb.auth.getSession().then(({ data }) => refreshSession(data.session));
   sb.auth.onAuthStateChange((_evt, session) => { if ((session && session.user && session.user.id) !== (S.user && S.user.id)) refreshSession(session); });

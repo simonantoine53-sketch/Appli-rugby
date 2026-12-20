@@ -403,18 +403,39 @@
       kpi('Notifications activées', pct(m.push.users, m.push.total), `${m.push.users} compte(s) sur ${m.push.total}`)
     );
     out.push(g3);
-    // Qui n'a pas activé les notifications (pour savoir qui relancer), par club
+    // Qui n'a pas activé les notifications : liste repliée, relance dans l'appli, copie des noms
     if (noPush) {
       const box = el('div', 'admin-card wide');
       box.appendChild(el('h4', '', 'Pas de notifications'));
-      box.appendChild(el('p', 'muted small dash-note', 'Membres sans aucun appareil abonné, par club. Un jeune compte comme activé si son parent les a activées. Dernière visite : jour de la dernière ouverture de l’appli (celle du parent pour un jeune).'));
+      box.appendChild(el('p', 'muted small dash-note', 'Membres sans aucun appareil abonné. Un jeune compte comme activé si son parent les a activées. « Relancer » : à sa prochaine ouverture de l’appli, la personne (le parent pour un jeune) voit une fenêtre qui l’invite à les activer. Une notification ne peut pas les prévenir, justement.'));
       if (!noPush.length) box.appendChild(el('p', '', 'Tout le monde a activé les notifications.'));
       noPush.forEach(c => {
         box.appendChild(el('h5', 'push-club', `${esc(c.club)} <span class="muted">· ${c.people.length} sur ${c.total} sans notifications</span>`));
+        const list = el('div', 'push-detail hidden');
         const ul = el('ul', 'push-list');
-        c.people.forEach(p => ul.appendChild(el('li', '', `<strong>${esc(p.name)}</strong>${p.guardian ? ` <small class="muted">(parent : ${esc(p.guardian)})</small>` : ''}`
-          + `<small class="muted">${p.teams ? esc(p.teams) : 'Club seulement'} · ${p.last ? 'dernière visite le ' + fmtDay(p.last) : 'aucune visite'}</small>`)));
-        box.appendChild(ul);
+        c.people.forEach(p => {
+          const nudge = p.nudged ? ` · relancé le ${fmtDay(p.nudged)}${p.seen ? ', fenêtre vue' : ''}` : '';
+          ul.appendChild(el('li', '', `<strong>${esc(p.name)}</strong>${p.guardian ? ` <small class="muted">(parent : ${esc(p.guardian)})</small>` : ''}`
+            + `<small class="muted">${p.teams ? esc(p.teams) : 'Club seulement'} · ${p.last ? 'dernière visite le ' + fmtDay(p.last) : 'aucune visite'}${nudge}</small>`));
+        });
+        list.appendChild(ul);
+        const acts = el('div', 'row-wrap push-actions');
+        const toggle = btn('Voir qui', 'small outline', () => { const open = list.classList.toggle('hidden') === false; toggle.textContent = open ? 'Masquer la liste' : 'Voir qui'; });
+        const names = c.people.map(p => p.guardian ? `${p.name} (parent : ${p.guardian})` : p.name);
+        const copy = btn('Copier les noms', 'small outline', () => {
+          const text = names.join('\n');
+          if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => E.toast(`${names.length} nom(s) copié(s) : colle-les dans le groupe ou en message privé.`), () => window.RugbyDialog.copy(text));
+          else window.RugbyDialog.copy(text);
+        });
+        const relance = btn('Relancer', 'small primary', async b => {
+          if (!(await window.RugbyDialog.confirm(`À leur prochaine ouverture de l’appli, ces ${c.people.length} personne(s) verront une fenêtre qui les invite à activer les notifications. Ceux qui n’ouvrent jamais l’appli ne la verront pas : pour eux, copie les noms et écris-leur.`, { title: 'Relancer ' + c.club + ' ?', ok: 'Relancer' }))) return;
+          b.disabled = true;
+          const { data, error } = await sb.rpc('admin_push_nudge', { p_users: c.people.map(p => p.id) });
+          if (error) { b.disabled = false; return E.toast('Relance impossible : ' + error.message); }
+          E.toast(`Relance envoyée : ${data} compte(s) verront la fenêtre à leur prochaine visite.`); render();
+        });
+        acts.append(toggle, relance, copy);
+        box.append(acts, list);
       });
       const gp = el('div', 'admin-grid'); gp.appendChild(box); out.push(gp);
     }

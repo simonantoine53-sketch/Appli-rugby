@@ -45,7 +45,7 @@
   async function renderButton(hasTeam) {
     const block = $('#push-block'), btn = $('#btn-push'), help = $('#push-help');
     if (!block) return;
-    if (!hasTeam || !supported()) { block.classList.toggle('hidden', !hasTeam || !isIosNotInstalled()); if (hasTeam && isIosNotInstalled()) { btn.classList.add('hidden'); help.textContent = 'Sur iPhone : ajoute l’appli à l’écran d’accueil (Partager → Sur l’écran d’accueil) pour recevoir les notifications.'; } return; }
+    if (!hasTeam || !supported()) { block.classList.toggle('hidden', !hasTeam || !isIosNotInstalled()); if (hasTeam && isIosNotInstalled()) { btn.classList.add('hidden'); help.textContent = 'Sur iPhone : ajoute l’appli à l’écran d’accueil (Partager → Voir plus → Sur l’écran d’accueil) pour recevoir les notifications.'; } return; }
     block.classList.remove('hidden'); btn.classList.remove('hidden');
     const sub = await current();
     const on = !!sub && Notification.permission === 'granted';
@@ -68,6 +68,7 @@
   async function maybeAsk() {
     if (window.RugbyDemo && window.RugbyDemo.isOn()) return;   // la démo ne demande pas les notifications
     const A = acc(); if (asking || !A || !A.isLoggedIn() || !A.team()) return;
+    if (await nudge(A)) return;
     const key = 'push-asked-' + A.authUser().id;
     let last = 0; try { last = +localStorage.getItem(key) || 0; } catch (e) {}
     if (Date.now() - last < 7 * 86400000) return;
@@ -77,7 +78,7 @@
     asking = true;
     try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
     const D = window.RugbyDialog;
-    const why = 'Vous serez prévenu dès qu’une convocation, une relance avant le match, une compo ou une nouvelle stratégie arrive. Sans notifications, vous risquez de rater un rendez-vous de l’équipe.';
+    const why = 'Tu seras prévenu dès qu’une convocation, une relance avant le match, une compo ou une nouvelle stratégie arrive. Sans notifications, tu risques de rater un rendez-vous de l’équipe.';
     if (iosTip) await D.confirm(why + '\n\nSur iPhone, ajoute d’abord l’appli à l’écran d’accueil (bouton Partager → « Sur l’écran d’accueil »), ouvre-la depuis cette icône, puis active les notifications dans la page Compte.', { title: 'Reste informé', ok: 'Compris', cancel: 'Plus tard' });
     else if (await D.confirm(why, { title: 'Activer les notifications ?', ok: 'Activer les notifications', cancel: 'Plus tard' })) {
       try { await enable(); } catch (e) { console.warn(e); }
@@ -85,9 +86,39 @@
     asking = false;
   }
 
+  /** Relance du super-admin (« Active les notifications ») : une fenêtre à la prochaine ouverture, même si on a déjà dit « Plus tard ».
+      Sur un appareil où elles sont déjà actives, rien ne s'affiche. Renvoie true si la fenêtre a été montrée. */
+  async function nudge(A) {
+    let row = null;
+    try { const r = await A.sb.from('push_nudges').select('nudged_at, seen_at').eq('user_id', A.authUser().id).maybeSingle(); row = r.data; } catch (e) { return false; }
+    if (!row || row.seen_at) return false;
+    if (await isOn()) { A.sb.rpc('push_nudge_seen').then(() => {}, () => {}); return false; }
+    asking = true;
+    const D = window.RugbyDialog;
+    const why = 'Tu n’as pas activé les notifications. Sans elles, tu risques de rater une convocation, un rappel la veille du match ou une compo.';
+    try {
+      if (isIosNotInstalled()) await D.confirm(why + '\n\nSur iPhone, ajoute d’abord l’appli à l’écran d’accueil : bouton Partager, puis « Voir plus », puis « Sur l’écran d’accueil ». Ouvre-la depuis cette icône et active les notifications dans la page Compte.', { title: 'Active les notifications', ok: 'Compris', cancel: 'Plus tard' });
+      else if (!supported()) await D.confirm(why + '\n\nCe navigateur ne les gère pas : ouvre l’appli dans Chrome (Android) ou Safari (iPhone).', { title: 'Active les notifications', ok: 'Compris', cancel: 'Plus tard' });
+      else if (Notification.permission === 'denied') await D.confirm(why + '\n\nElles sont bloquées sur cet appareil : autorise-les dans les réglages du téléphone (ou du site dans le navigateur), puis reviens dans Compte → Notifications.', { title: 'Active les notifications', ok: 'Compris', cancel: 'Plus tard' });
+      else if (await D.confirm(why, { title: 'Active les notifications', ok: 'Activer les notifications', cancel: 'Plus tard' })) {
+        try { await enable(); } catch (e) { console.warn(e); }
+      }
+      try { localStorage.setItem('push-asked-' + A.authUser().id, String(Date.now())); } catch (e) {}
+      await A.sb.rpc('push_nudge_seen');
+    } catch (e) { console.warn(e); }
+    asking = false;
+    return true;
+  }
+
+  async function nudgeOnOpen() {
+    if (window.RugbyDemo && window.RugbyDemo.isOn()) return;
+    const A = acc(); if (asking || !A || !A.isLoggedIn || !A.isLoggedIn() || !A.sb) return;
+    await nudge(A);
+  }
+
   /** Notifications actives sur cet appareil (pour la liste de démarrage). */
   async function isOn() { if (!supported()) return false; try { const sub = await current(); return !!sub && Notification.permission === 'granted'; } catch (e) { return false; } }
   const canAsk = () => supported() && Notification.permission !== 'denied';
 
-  window.RugbyPush = { enable, disable, renderButton, notify, supported, b64url, isOn, canAsk, isIosNotInstalled, maybeAsk };
+  window.RugbyPush = { enable, disable, renderButton, notify, supported, b64url, isOn, canAsk, isIosNotInstalled, maybeAsk, nudgeOnOpen };
 })();

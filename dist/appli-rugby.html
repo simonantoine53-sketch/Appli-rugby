@@ -1427,6 +1427,7 @@ label.check input { margin-top: 2px; flex: 0 0 auto; }
 .dash-step { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-dark); font-weight: 700; font-size: 14px; }
 .dash-note { margin: -4px 0 8px; }
 .push-club { margin: 14px 0 6px; font-size: 0.95rem; }
+.push-actions { margin: 4px 0 8px; }
 .push-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 16px; }
 .push-list li { padding: 7px 0; border-bottom: 1px solid var(--border); }
 .push-list li > small:last-child { display: block; }
@@ -6151,6 +6152,8 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     let afterDemo = null; try { afterDemo = sessionStorage.getItem('rs-after-demo'); sessionStorage.removeItem('rs-after-demo'); } catch (e) { /* ignore */ }
     if (afterDemo === 'signup' && !S.user) openAuth('signup');
     if (window.RugbyAdmin) window.RugbyAdmin.onSession();
+    // Relance « Active les notifications » du super-admin : fenêtre peu après l'ouverture
+    if (S.user) setTimeout(() => { if (window.RugbyPush && window.RugbyPush.nudgeOnOpen) window.RugbyPush.nudgeOnOpen(); }, 2500);
   }
   sb.auth.getSession().then(({ data }) => refreshSession(data.session));
   sb.auth.onAuthStateChange((_evt, session) => { if ((session && session.user && session.user.id) !== (S.user && S.user.id)) refreshSession(session); });
@@ -7811,7 +7814,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
   async function renderButton(hasTeam) {
     const block = $('#push-block'), btn = $('#btn-push'), help = $('#push-help');
     if (!block) return;
-    if (!hasTeam || !supported()) { block.classList.toggle('hidden', !hasTeam || !isIosNotInstalled()); if (hasTeam && isIosNotInstalled()) { btn.classList.add('hidden'); help.textContent = 'Sur iPhone : ajoute l’appli à l’écran d’accueil (Partager → Sur l’écran d’accueil) pour recevoir les notifications.'; } return; }
+    if (!hasTeam || !supported()) { block.classList.toggle('hidden', !hasTeam || !isIosNotInstalled()); if (hasTeam && isIosNotInstalled()) { btn.classList.add('hidden'); help.textContent = 'Sur iPhone : ajoute l’appli à l’écran d’accueil (Partager → Voir plus → Sur l’écran d’accueil) pour recevoir les notifications.'; } return; }
     block.classList.remove('hidden'); btn.classList.remove('hidden');
     const sub = await current();
     const on = !!sub && Notification.permission === 'granted';
@@ -7834,6 +7837,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
   async function maybeAsk() {
     if (window.RugbyDemo && window.RugbyDemo.isOn()) return;   // la démo ne demande pas les notifications
     const A = acc(); if (asking || !A || !A.isLoggedIn() || !A.team()) return;
+    if (await nudge(A)) return;
     const key = 'push-asked-' + A.authUser().id;
     let last = 0; try { last = +localStorage.getItem(key) || 0; } catch (e) {}
     if (Date.now() - last < 7 * 86400000) return;
@@ -7843,7 +7847,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     asking = true;
     try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
     const D = window.RugbyDialog;
-    const why = 'Vous serez prévenu dès qu’une convocation, une relance avant le match, une compo ou une nouvelle stratégie arrive. Sans notifications, vous risquez de rater un rendez-vous de l’équipe.';
+    const why = 'Tu seras prévenu dès qu’une convocation, une relance avant le match, une compo ou une nouvelle stratégie arrive. Sans notifications, tu risques de rater un rendez-vous de l’équipe.';
     if (iosTip) await D.confirm(why + '\n\nSur iPhone, ajoute d’abord l’appli à l’écran d’accueil (bouton Partager → « Sur l’écran d’accueil »), ouvre-la depuis cette icône, puis active les notifications dans la page Compte.', { title: 'Reste informé', ok: 'Compris', cancel: 'Plus tard' });
     else if (await D.confirm(why, { title: 'Activer les notifications ?', ok: 'Activer les notifications', cancel: 'Plus tard' })) {
       try { await enable(); } catch (e) { console.warn(e); }
@@ -7851,11 +7855,41 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     asking = false;
   }
 
+  /** Relance du super-admin (« Active les notifications ») : une fenêtre à la prochaine ouverture, même si on a déjà dit « Plus tard ».
+      Sur un appareil où elles sont déjà actives, rien ne s'affiche. Renvoie true si la fenêtre a été montrée. */
+  async function nudge(A) {
+    let row = null;
+    try { const r = await A.sb.from('push_nudges').select('nudged_at, seen_at').eq('user_id', A.authUser().id).maybeSingle(); row = r.data; } catch (e) { return false; }
+    if (!row || row.seen_at) return false;
+    if (await isOn()) { A.sb.rpc('push_nudge_seen').then(() => {}, () => {}); return false; }
+    asking = true;
+    const D = window.RugbyDialog;
+    const why = 'Tu n’as pas activé les notifications. Sans elles, tu risques de rater une convocation, un rappel la veille du match ou une compo.';
+    try {
+      if (isIosNotInstalled()) await D.confirm(why + '\n\nSur iPhone, ajoute d’abord l’appli à l’écran d’accueil : bouton Partager, puis « Voir plus », puis « Sur l’écran d’accueil ». Ouvre-la depuis cette icône et active les notifications dans la page Compte.', { title: 'Active les notifications', ok: 'Compris', cancel: 'Plus tard' });
+      else if (!supported()) await D.confirm(why + '\n\nCe navigateur ne les gère pas : ouvre l’appli dans Chrome (Android) ou Safari (iPhone).', { title: 'Active les notifications', ok: 'Compris', cancel: 'Plus tard' });
+      else if (Notification.permission === 'denied') await D.confirm(why + '\n\nElles sont bloquées sur cet appareil : autorise-les dans les réglages du téléphone (ou du site dans le navigateur), puis reviens dans Compte → Notifications.', { title: 'Active les notifications', ok: 'Compris', cancel: 'Plus tard' });
+      else if (await D.confirm(why, { title: 'Active les notifications', ok: 'Activer les notifications', cancel: 'Plus tard' })) {
+        try { await enable(); } catch (e) { console.warn(e); }
+      }
+      try { localStorage.setItem('push-asked-' + A.authUser().id, String(Date.now())); } catch (e) {}
+      await A.sb.rpc('push_nudge_seen');
+    } catch (e) { console.warn(e); }
+    asking = false;
+    return true;
+  }
+
+  async function nudgeOnOpen() {
+    if (window.RugbyDemo && window.RugbyDemo.isOn()) return;
+    const A = acc(); if (asking || !A || !A.isLoggedIn || !A.isLoggedIn() || !A.sb) return;
+    await nudge(A);
+  }
+
   /** Notifications actives sur cet appareil (pour la liste de démarrage). */
   async function isOn() { if (!supported()) return false; try { const sub = await current(); return !!sub && Notification.permission === 'granted'; } catch (e) { return false; } }
   const canAsk = () => supported() && Notification.permission !== 'denied';
 
-  window.RugbyPush = { enable, disable, renderButton, notify, supported, b64url, isOn, canAsk, isIosNotInstalled, maybeAsk };
+  window.RugbyPush = { enable, disable, renderButton, notify, supported, b64url, isOn, canAsk, isIosNotInstalled, maybeAsk, nudgeOnOpen };
 })();
 
 </script>
@@ -8694,18 +8728,39 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       kpi('Notifications activées', pct(m.push.users, m.push.total), `${m.push.users} compte(s) sur ${m.push.total}`)
     );
     out.push(g3);
-    // Qui n'a pas activé les notifications (pour savoir qui relancer), par club
+    // Qui n'a pas activé les notifications : liste repliée, relance dans l'appli, copie des noms
     if (noPush) {
       const box = el('div', 'admin-card wide');
       box.appendChild(el('h4', '', 'Pas de notifications'));
-      box.appendChild(el('p', 'muted small dash-note', 'Membres sans aucun appareil abonné, par club. Un jeune compte comme activé si son parent les a activées. Dernière visite : jour de la dernière ouverture de l’appli (celle du parent pour un jeune).'));
+      box.appendChild(el('p', 'muted small dash-note', 'Membres sans aucun appareil abonné. Un jeune compte comme activé si son parent les a activées. « Relancer » : à sa prochaine ouverture de l’appli, la personne (le parent pour un jeune) voit une fenêtre qui l’invite à les activer. Une notification ne peut pas les prévenir, justement.'));
       if (!noPush.length) box.appendChild(el('p', '', 'Tout le monde a activé les notifications.'));
       noPush.forEach(c => {
         box.appendChild(el('h5', 'push-club', `${esc(c.club)} <span class="muted">· ${c.people.length} sur ${c.total} sans notifications</span>`));
+        const list = el('div', 'push-detail hidden');
         const ul = el('ul', 'push-list');
-        c.people.forEach(p => ul.appendChild(el('li', '', `<strong>${esc(p.name)}</strong>${p.guardian ? ` <small class="muted">(parent : ${esc(p.guardian)})</small>` : ''}`
-          + `<small class="muted">${p.teams ? esc(p.teams) : 'Club seulement'} · ${p.last ? 'dernière visite le ' + fmtDay(p.last) : 'aucune visite'}</small>`)));
-        box.appendChild(ul);
+        c.people.forEach(p => {
+          const nudge = p.nudged ? ` · relancé le ${fmtDay(p.nudged)}${p.seen ? ', fenêtre vue' : ''}` : '';
+          ul.appendChild(el('li', '', `<strong>${esc(p.name)}</strong>${p.guardian ? ` <small class="muted">(parent : ${esc(p.guardian)})</small>` : ''}`
+            + `<small class="muted">${p.teams ? esc(p.teams) : 'Club seulement'} · ${p.last ? 'dernière visite le ' + fmtDay(p.last) : 'aucune visite'}${nudge}</small>`));
+        });
+        list.appendChild(ul);
+        const acts = el('div', 'row-wrap push-actions');
+        const toggle = btn('Voir qui', 'small outline', () => { const open = list.classList.toggle('hidden') === false; toggle.textContent = open ? 'Masquer la liste' : 'Voir qui'; });
+        const names = c.people.map(p => p.guardian ? `${p.name} (parent : ${p.guardian})` : p.name);
+        const copy = btn('Copier les noms', 'small outline', () => {
+          const text = names.join('\n');
+          if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => E.toast(`${names.length} nom(s) copié(s) : colle-les dans le groupe ou en message privé.`), () => window.RugbyDialog.copy(text));
+          else window.RugbyDialog.copy(text);
+        });
+        const relance = btn('Relancer', 'small primary', async b => {
+          if (!(await window.RugbyDialog.confirm(`À leur prochaine ouverture de l’appli, ces ${c.people.length} personne(s) verront une fenêtre qui les invite à activer les notifications. Ceux qui n’ouvrent jamais l’appli ne la verront pas : pour eux, copie les noms et écris-leur.`, { title: 'Relancer ' + c.club + ' ?', ok: 'Relancer' }))) return;
+          b.disabled = true;
+          const { data, error } = await sb.rpc('admin_push_nudge', { p_users: c.people.map(p => p.id) });
+          if (error) { b.disabled = false; return E.toast('Relance impossible : ' + error.message); }
+          E.toast(`Relance envoyée : ${data} compte(s) verront la fenêtre à leur prochaine visite.`); render();
+        });
+        acts.append(toggle, relance, copy);
+        box.append(acts, list);
       });
       const gp = el('div', 'admin-grid'); gp.appendChild(box); out.push(gp);
     }
