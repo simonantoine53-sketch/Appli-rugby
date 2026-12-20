@@ -6156,8 +6156,12 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     // Relance « Active les notifications » du super-admin : fenêtre peu après l'ouverture
     if (S.user) setTimeout(() => { if (window.RugbyPush && window.RugbyPush.nudgeOnOpen) window.RugbyPush.nudgeOnOpen(); }, 2500);
   }
-  sb.auth.getSession().then(({ data }) => refreshSession(data.session));
-  sb.auth.onAuthStateChange((_evt, session) => { if ((session && session.user && session.user.id) !== (S.user && S.user.id)) refreshSession(session); });
+  // Au démarrage, getSession et l'événement INITIAL_SESSION arrivent tous les deux : une seule ouverture de session par compte
+  // (sinon profil, équipes, clubs, agenda… étaient chargés deux fois). Un renouvellement de jeton (même compte) ne recharge rien.
+  let sessionUid;
+  const onSession = session => { const uid = (session && session.user && session.user.id) || null; if (uid === sessionUid) return; sessionUid = uid; refreshSession(session); };
+  sb.auth.getSession().then(({ data }) => onSession(data.session));
+  sb.auth.onAuthStateChange((_evt, session) => onSession(session));
   // getSession attend que Supabase ait lu le jeton du lien : on peut ensuite nettoyer l'adresse
   if (authReturn) sb.auth.getSession().then(({ data }) => {
     history.replaceState(null, '', location.pathname + location.search + '#/');
