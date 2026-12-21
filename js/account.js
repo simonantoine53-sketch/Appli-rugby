@@ -84,13 +84,15 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     if (session && !S.user && ready) { ready = false; if (E.currentView() === 'home') E.refreshView(); }
     S.user = session ? session.user : null;
     if (S.user) {
+      // Profil et jeunes en même temps : les deux n'ont besoin que de l'identifiant du compte
+      const kidsP = loadKids();
       const { data } = await sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle();
       S.profile = data || { id: S.user.id, display_name: S.user.email.split('@')[0] };
       if (S.profile.guardian_id) {
         const { data: claimed } = await sb.rpc('claim_my_account');
         if (claimed) { S.profile.guardian_id = null; E.toast('Bienvenue : ce compte est maintenant le tien.'); }
       }
-      await loadKids();
+      await kidsP;
       await loadTeams();
       watchMyMemberships();
       checkTerms();

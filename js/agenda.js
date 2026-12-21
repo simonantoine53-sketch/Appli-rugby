@@ -207,6 +207,9 @@
     root.appendChild(bar);
     const list = el('div', 'agenda-list'); root.appendChild(list);
     list.appendChild(el('p', 'muted', 'Chargement…'));
+    // Partenaires du club demandés en même temps que les événements (avant : après, et la liste les attendait)
+    const SP = window.RugbySponsors;
+    const sponsorsP = SP && team.club_id ? SP.load(team.club_id).catch(() => []) : Promise.resolve([]);
     const now = new Date();
     let q = sb.from('team_events').select('*').eq('team_id', team.id);
     q = tab === 'next' ? q.gte('starts_at', new Date(now - 3 * 3600e3).toISOString()).order('starts_at').limit(60) : q.lt('starts_at', new Date(now - 3 * 3600e3).toISOString()).order('starts_at', { ascending: false }).limit(40);
@@ -232,8 +235,7 @@
     }
     watch(evs.filter(e => e.source !== 'club').map(e => e.id), () => { if (my === seq) render(root, undefined, undefined, true); });
     // Partenaires du club : une annonce toutes les 4 lignes, à tour de rôle (pas ceux réservés aux adultes sur une équipe de jeunes)
-    const SP = window.RugbySponsors;
-    const sponsors = SP && team && team.club_id ? SP.forTeam(await SP.load(team.club_id).catch(() => []), team) : [];
+    const sponsors = SP && team && team.club_id ? SP.forTeam(await sponsorsP, team) : [];
     if (my !== seq) return;
     const first = sponsors.length ? sponsors.indexOf(SP.pick(sponsors, 'agenda-' + team.club_id)) : 0;
     let lastWeek = '';
