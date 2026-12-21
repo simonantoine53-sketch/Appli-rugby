@@ -84,16 +84,32 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     if (session && !S.user && ready) { ready = false; if (E.currentView() === 'home') E.refreshView(); }
     S.user = session ? session.user : null;
     if (S.user) {
-      // Profil et jeunes en même temps : les deux n'ont besoin que de l'identifiant du compte
-      const kidsP = loadKids();
-      const { data } = await sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle();
-      S.profile = data || { id: S.user.id, display_name: S.user.email.split('@')[0] };
-      if (S.profile.guardian_id) {
-        const { data: claimed } = await sb.rpc('claim_my_account');
-        if (claimed) { S.profile.guardian_id = null; E.toast('Bienvenue : ce compte est maintenant le tien.'); }
+      // Un seul aller-retour : profil, jeunes, équipes et clubs (my_start). En secours (démo, erreur) : requêtes séparées.
+      const demo = window.RugbyDemo && window.RugbyDemo.isOn && window.RugbyDemo.isOn();
+      const start = demo ? null : await sb.rpc('my_start').then(r => (r.error ? null : r.data), () => null);
+      if (start && start.profile) {
+        S.profile = start.profile;
+        S.kids = start.kids || [];
+        S.kidLogins = {};
+        const loginsP = S.kids.length ? sb.rpc('my_kids_login').then(({ data: lg }) => { (lg || []).forEach(r => { S.kidLogins[r.id] = r.email; }); }, () => {}) : null;
+        if (S.profile.guardian_id) {
+          const { data: claimed } = await sb.rpc('claim_my_account');
+          if (claimed) { S.profile.guardian_id = null; E.toast('Bienvenue : ce compte est maintenant le tien.'); }
+        }
+        await loadTeams(start);
+        if (loginsP) await loginsP;
+      } else {
+        // Profil et jeunes en même temps : les deux n'ont besoin que de l'identifiant du compte
+        const kidsP = loadKids();
+        const { data } = await sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle();
+        S.profile = data || { id: S.user.id, display_name: S.user.email.split('@')[0] };
+        if (S.profile.guardian_id) {
+          const { data: claimed } = await sb.rpc('claim_my_account');
+          if (claimed) { S.profile.guardian_id = null; E.toast('Bienvenue : ce compte est maintenant le tien.'); }
+        }
+        await kidsP;
+        await loadTeams();
       }
-      await kidsP;
-      await loadTeams();
       watchMyMemberships();
       checkTerms();
       claimDemoStrategy();
@@ -181,9 +197,10 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
   }
 
   const TEAM_COLS = 'id, name, join_code, created_by, share_default, club_id, youth';
-  async function loadTeams() {
+  /** pre : réponse de my_start (ouverture de l'appli), sinon on relit les équipes et les clubs. */
+  async function loadTeams(pre) {
     const ids = [S.user.id, ...S.kids.map(k => k.id)];
-    const [{ data, error }, { data: cm }] = await Promise.all([
+    const [{ data, error }, { data: cm }] = pre ? [{ data: pre.members, error: null }, { data: pre.clubs }] : await Promise.all([
       sb.from('team_members').select(`user_id, role, status, plays, teams(${TEAM_COLS})`).in('user_id', ids),
       sb.from('club_members').select('user_id, role, title, clubs(id, name, short_name, join_code, season_start, settings)').in('user_id', ids)
     ]);
@@ -200,7 +217,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     // Direction du club : toutes les équipes du club, avec les droits d'un coach
     const adminClubs = S.clubs.filter(c => c.myRole === 'responsable').map(c => c.id);
     if (adminClubs.length) {
-      const { data: ct } = await sb.from('teams').select(TEAM_COLS).in('club_id', adminClubs);
+      const { data: ct } = pre ? { data: pre.club_teams } : await sb.from('teams').select(TEAM_COLS).in('club_id', adminClubs);
       (ct || []).forEach(t => { const mine = S.teams.find(x => x.id === t.id && !x.who); if (mine) mine.clubAdmin = true; else S.teams.push(Object.assign({ role: 'coach', clubAdmin: true, notMember: true }, t)); });
     }
     if (isSuper()) {
