@@ -9987,16 +9987,18 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       return;
     }
     if (tab === 'envoyes') {
-      const stats = await Promise.all(shown.map(m => sb.rpc('message_stats', { p_message: m.id }).then(r => r.data || []).catch(() => [])));
+      // Lus / confirmés / réponses de tous les messages en une seule requête (avant : une par message)
+      const { data: st } = await sb.rpc('message_stats_many', { p_messages: shown.map(m => m.id) }).then(r => r, () => ({ data: [] }));
       if (my !== seq) return;
-      shown.forEach((m, i) => list.appendChild(row(m, stats[i])));
+      const byId = {}; (st || []).forEach(x => { byId[x.message_id] = x; });
+      shown.forEach(m => list.appendChild(row(m, byId[m.id] || { total: 0, read: 0, acked: 0, replies: 0 })));
     } else shown.forEach(m => list.appendChild(row(m)));
   }
   function row(m, stats) {
     const r = el('button', 'msg-row' + (m.me && !m.me.read_at ? ' unread' : ''));
     r.type = 'button';
     const tags = [m.pinned ? '<span class="msg-tag">Épinglé</span>' : '', m.attachment_path ? '<span class="msg-tag">Pièce jointe</span>' : '', m.me && m.me.for_kid ? `<span class="msg-tag kid">Pour ${esc((m.me.kid && m.me.kid.display_name) || 'votre jeune')}</span>` : ''].join('');
-    const info = stats ? `<span class="msg-stat">👁 ${stats.filter(s => s.read_at).length}/${stats.length} ont lu${m.require_ack ? ` · ✓ ${stats.filter(s => s.ack_at).length}/${stats.length} ont confirmé` : ''}${stats.some(s => s.replies) ? ` · 💬 ${stats.reduce((n, s) => n + s.replies, 0)}` : ''}</span>` : '';
+    const info = stats ? `<span class="msg-stat">👁 ${stats.read}/${stats.total} ont lu${m.require_ack ? ` · ✓ ${stats.acked}/${stats.total} ont confirmé` : ''}${stats.replies ? ` · 💬 ${stats.replies}` : ''}</span>` : '';
     r.innerHTML = `<span class="msg-dot" aria-hidden="true"></span><span class="msg-main"><span class="msg-from">${fromLabel(m)} · ${when(m.created_at)}</span><strong class="msg-title">${esc(m.title)}</strong><span class="msg-excerpt">${esc(m.body.slice(0, 140))}</span>${info}${tags ? `<span class="msg-tags">${tags}</span>` : ''}</span>`;
     if (m.me && !m.me.read_at) r.setAttribute('aria-label', 'Non lu : ' + m.title);
     r.onclick = () => E.go('messages', m.id);
