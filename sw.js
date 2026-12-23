@@ -10,8 +10,9 @@ const APP = 'rugbeo-app-' + VERSION, DATA = 'rugbeo-data', QUEUE = 'rugbeo-queue
 const READ_RPC = /\/rest\/v1\/rpc\/(team_view_counts|drawing_view_stats|attendance_stats|my_kids_login|guardian_contact|get_shared_drawing|club_creation_open|demo_snapshot|my_start|message_stats_many)$/;
 
 self.addEventListener('install', e => {
+  // Fichiers datés (?v=) et vendor/ : repris du cache du navigateur s'ils viennent d'être téléchargés par la page (voir _headers)
   // Une ressource manquante ne doit pas bloquer l'installation (chacune est mise en cache séparément)
-  e.waitUntil(caches.open(APP).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => null)))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(APP).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: /\?v=|^vendor\//.test(u) ? 'default' : 'reload' })).catch(() => null)))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('rugbeo-app-') && k !== APP).map(k => caches.delete(k)))).then(() => self.clients.claim())

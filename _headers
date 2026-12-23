@@ -1,0 +1,12 @@
+# Cache du navigateur (Cloudflare Pages). Les fichiers de js/ et css/ portent la version (?v=) : ils ne changent jamais
+# à la même adresse. index.html, sw.js et version.json gardent le réglage de Cloudflare (toujours vérifiés).
+/js/*
+  Cache-Control: public, max-age=31536000, immutable
+/css/*
+  Cache-Control: public, max-age=31536000, immutable
+/vendor/*
+  Cache-Control: public, max-age=604800
+/icons/*
+  Cache-Control: public, max-age=604800
+/img/*
+  Cache-Control: public, max-age=604800
