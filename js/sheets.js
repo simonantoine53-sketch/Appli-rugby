@@ -298,7 +298,7 @@
     const ids = (evs || []).map(e => e.id);
     const { data: sheets } = ids.length ? await sb.from('match_sheets').select('event_id, published, data').in('event_id', ids) : { data: [] };
     const byEv = {}; (sheets || []).forEach(s => { byEv[s.event_id] = s; });
-    const me = A.user().id;
+    const me = (A.user() || {}).id;   // déconnexion pendant le chargement
     return (evs || []).map(ev => {
       const s = byEv[ev.id];
       let mine = null;

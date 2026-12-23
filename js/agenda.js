@@ -62,13 +62,13 @@
     const mine = resp.filter(r => r.event_id === ev.id);
     const byUser = {}; mine.forEach(r => { byUser[r.user_id] = r; });
     const count = s => mine.filter(r => r.status === s && players.find(m => m.id === r.user_id)).length;
-    const meConvoked = !!players.find(m => m.id === A.user().id);
+    const meConvoked = !!players.find(m => m.id === (A.user() || {}).id);
     return { yes: count('yes'), no: count('no'), maybe: count('maybe'), none: players.filter(p => !byUser[p.id]).length, players: players.length, byUser, meConvoked };
   }
 
   /** Événements à venir (14 jours) pour l'accueil. */
   async function upcoming(team) {
-    if (!team) return null;
+    if (!team || !A.user()) return null;
     const me = A.user().id;
     const from = startOfDay(new Date()).toISOString(), to = new Date(Date.now() + 14 * 864e5).toISOString();
     const [{ data: evs, error }, { count }] = await Promise.all([
@@ -266,8 +266,12 @@
     [['yes', 'Présent'], ['maybe', 'Peut-être'], ['no', 'Absent']].forEach(([s, l]) => {
       const b = btn(l, 'rsvp-btn ' + s, async () => {
         if (ev.cancelled) return;
+        // La réponse s'affiche tout de suite ; si l'envoi échoue, on remet l'ancienne
+        const show = v => row.querySelectorAll('.rsvp-btn').forEach(x => x.setAttribute('aria-pressed', String(x.classList.contains(v))));
+        show(current === s ? 'aucune' : s);
         const ok = current === s ? (await clearAnswer(ev.id, A.user().id), true) : await answer(ev.id, s, undefined, getComment ? getComment() : undefined);
         if (ok) { if (ok !== 'queued') E.toast(current === s ? 'Réponse retirée.' : `Réponse envoyée : ${STATUS[s].toLowerCase()}.`); onDone(); }
+        else show(current || 'aucune');
       });
       b.setAttribute('aria-pressed', String(current === s));
       if (ev.cancelled) b.disabled = true;
@@ -469,7 +473,10 @@
       [['yes', 'Présent'], ['maybe', 'Peut-être'], ['no', 'Absent']].forEach(([s, l]) => {
         const b = btn(l, 'rsvp-btn quick ' + s, async () => {
           if (s === cur) return;
+          const show = v => row.querySelectorAll('.rsvp-btn').forEach(x => x.setAttribute('aria-pressed', String(x.classList.contains(v))));
+          show(s);   // affichée tout de suite ; remise à l'ancienne si l'envoi échoue
           const ok = await answer(ev.id, s, p.id);
+          if (!ok) show(cur || 'aucune');
           if (ok) { if (ok !== 'queued') E.toast(`Réponse enregistrée : ${l.toLowerCase()}.`); render(root, id, true); }
         });
         b.setAttribute('aria-pressed', String(cur === s));
