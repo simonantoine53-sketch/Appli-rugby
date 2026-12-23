@@ -205,11 +205,11 @@
     return new Promise((resolve, reject) => {
       const img = new Image(); const url = URL.createObjectURL(file);
       img.onload = () => {
-        const side = Math.min(img.width, img.height), k = 256 / side;
-        const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+        const side = Math.min(img.width, img.height), k = 192 / side;   // affichée en 72 px au plus : 192 suffit, même sur un écran très fin
+        const c = document.createElement('canvas'); c.width = 192; c.height = 192;
         // recadrage carré centré
         c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, side * k, side * k);
-        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.85));
+        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.8));
       };
       img.onerror = reject; img.src = url;
     });

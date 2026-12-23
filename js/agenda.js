@@ -41,8 +41,9 @@
   const STATUS = { yes: 'Présent', no: 'Absent', maybe: 'Peut-être' };
 
   /* ---------- Données ---------- */
-  async function members(teamId) {
-    const { data } = await sb.from('team_members').select('user_id, role, status, plays, profiles!team_members_user_profile_fk(display_name, avatar)').eq('team_id', teamId).eq('status', 'active');
+  // Photos : seulement pour la fiche d'un événement (elles pèsent environ 45 Ko chacune, inutiles pour les listes)
+  async function members(teamId, photos) {
+    const { data } = await sb.from('team_members').select(`user_id, role, status, plays, profiles!team_members_user_profile_fk(display_name${photos ? ', avatar' : ''})`).eq('team_id', teamId).eq('status', 'active');
     // Convoqués : les joueurs, et le staff (coach, admin) qui « joue aussi »
     return (data || []).map(m => ({ id: m.user_id, role: m.role, plays: !!m.plays, convoked: m.role === 'player' || !!m.plays, name: (m.profiles && m.profiles.display_name) || 'Membre', photo: m.profiles && m.profiles.avatar })).sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -303,7 +304,7 @@
     if (my !== seq) return;
     if (error || !ev) { root.appendChild(el('p', 'library-empty', 'Cet événement n’existe plus.')); root.appendChild(btn('‹ Retour à l’agenda', 'outline', () => E.go('agenda'))); return; }
     if (A.team() && ev.team_id !== A.team().id) A.selectTeam(ev.team_id);
-    const [resp, team_] = await Promise.all([responsesFor([ev.id]), members(ev.team_id)]);
+    const [resp, team_] = await Promise.all([responsesFor([ev.id]), members(ev.team_id, true)]);
     if (my !== seq) return;
     const staff = A.isStaff();
     const sum = summarize(ev, resp, team_);

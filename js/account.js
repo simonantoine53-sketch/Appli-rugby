@@ -1712,7 +1712,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     const t = S.team.id, staff = isStaff(), coach = isCoach();
     const [members, published, myViews, proposals, counts] = await Promise.all([
       sb.from('team_members').select('user_id, status').eq('team_id', t),
-      sb.from('drawings').select('id, title, data, visibility, team_id, owner_id, published_at, updated_at, share_token, share_mode, video_url').eq('team_id', t).eq('visibility', 'team').order('published_at', { ascending: false }),
+      sb.from('drawings').select('id, title, visibility, team_id, owner_id, published_at, updated_at, share_token, share_mode, video_url').eq('team_id', t).eq('visibility', 'team').order('published_at', { ascending: false }),
       sb.from('drawing_views').select('drawing_id').eq('user_id', actorId()),
       coach ? sb.from('drawings').select('id', { count: 'exact', head: true }).eq('team_id', t).eq('visibility', 'proposed') : Promise.resolve({ count: 0 }),
       staff ? sb.rpc('team_view_counts', { p_team: t }) : Promise.resolve({ data: [] })
