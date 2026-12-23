@@ -7761,7 +7761,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     const t = S.team.id, staff = isStaff(), coach = isCoach();
     const [members, published, myViews, proposals, counts] = await Promise.all([
       sb.from('team_members').select('user_id, status').eq('team_id', t),
-      sb.from('drawings').select('id, title, data, visibility, team_id, owner_id, published_at, updated_at, share_token, share_mode, video_url').eq('team_id', t).eq('visibility', 'team').order('published_at', { ascending: false }),
+      sb.from('drawings').select('id, title, visibility, team_id, owner_id, published_at, updated_at, share_token, share_mode, video_url').eq('team_id', t).eq('visibility', 'team').order('published_at', { ascending: false }),
       sb.from('drawing_views').select('drawing_id').eq('user_id', actorId()),
       coach ? sb.from('drawings').select('id', { count: 'exact', head: true }).eq('team_id', t).eq('visibility', 'proposed') : Promise.resolve({ count: 0 }),
       staff ? sb.rpc('team_view_counts', { p_team: t }) : Promise.resolve({ data: [] })
@@ -8125,11 +8125,11 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     return new Promise((resolve, reject) => {
       const img = new Image(); const url = URL.createObjectURL(file);
       img.onload = () => {
-        const side = Math.min(img.width, img.height), k = 256 / side;
-        const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+        const side = Math.min(img.width, img.height), k = 192 / side;   // affichée en 72 px au plus : 192 suffit, même sur un écran très fin
+        const c = document.createElement('canvas'); c.width = 192; c.height = 192;
         // recadrage carré centré
         c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, side * k, side * k);
-        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.85));
+        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.8));
       };
       img.onerror = reject; img.src = url;
     });
@@ -9221,8 +9221,9 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
   const STATUS = { yes: 'Présent', no: 'Absent', maybe: 'Peut-être' };
 
   /* ---------- Données ---------- */
-  async function members(teamId) {
-    const { data } = await sb.from('team_members').select('user_id, role, status, plays, profiles!team_members_user_profile_fk(display_name, avatar)').eq('team_id', teamId).eq('status', 'active');
+  // Photos : seulement pour la fiche d'un événement (elles pèsent environ 45 Ko chacune, inutiles pour les listes)
+  async function members(teamId, photos) {
+    const { data } = await sb.from('team_members').select(`user_id, role, status, plays, profiles!team_members_user_profile_fk(display_name${photos ? ', avatar' : ''})`).eq('team_id', teamId).eq('status', 'active');
     // Convoqués : les joueurs, et le staff (coach, admin) qui « joue aussi »
     return (data || []).map(m => ({ id: m.user_id, role: m.role, plays: !!m.plays, convoked: m.role === 'player' || !!m.plays, name: (m.profiles && m.profiles.display_name) || 'Membre', photo: m.profiles && m.profiles.avatar })).sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -9241,13 +9242,13 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     const mine = resp.filter(r => r.event_id === ev.id);
     const byUser = {}; mine.forEach(r => { byUser[r.user_id] = r; });
     const count = s => mine.filter(r => r.status === s && players.find(m => m.id === r.user_id)).length;
-    const meConvoked = !!players.find(m => m.id === A.user().id);
+    const meConvoked = !!players.find(m => m.id === (A.user() || {}).id);
     return { yes: count('yes'), no: count('no'), maybe: count('maybe'), none: players.filter(p => !byUser[p.id]).length, players: players.length, byUser, meConvoked };
   }
 
   /** Événements à venir (14 jours) pour l'accueil. */
   async function upcoming(team) {
-    if (!team) return null;
+    if (!team || !A.user()) return null;
     const me = A.user().id;
     const from = startOfDay(new Date()).toISOString(), to = new Date(Date.now() + 14 * 864e5).toISOString();
     const [{ data: evs, error }, { count }] = await Promise.all([
@@ -9445,8 +9446,12 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     [['yes', 'Présent'], ['maybe', 'Peut-être'], ['no', 'Absent']].forEach(([s, l]) => {
       const b = btn(l, 'rsvp-btn ' + s, async () => {
         if (ev.cancelled) return;
+        // La réponse s'affiche tout de suite ; si l'envoi échoue, on remet l'ancienne
+        const show = v => row.querySelectorAll('.rsvp-btn').forEach(x => x.setAttribute('aria-pressed', String(x.classList.contains(v))));
+        show(current === s ? 'aucune' : s);
         const ok = current === s ? (await clearAnswer(ev.id, A.user().id), true) : await answer(ev.id, s, undefined, getComment ? getComment() : undefined);
         if (ok) { if (ok !== 'queued') E.toast(current === s ? 'Réponse retirée.' : `Réponse envoyée : ${STATUS[s].toLowerCase()}.`); onDone(); }
+        else show(current || 'aucune');
       });
       b.setAttribute('aria-pressed', String(current === s));
       if (ev.cancelled) b.disabled = true;
@@ -9483,7 +9488,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     if (my !== seq) return;
     if (error || !ev) { root.appendChild(el('p', 'library-empty', 'Cet événement n’existe plus.')); root.appendChild(btn('‹ Retour à l’agenda', 'outline', () => E.go('agenda'))); return; }
     if (A.team() && ev.team_id !== A.team().id) A.selectTeam(ev.team_id);
-    const [resp, team_] = await Promise.all([responsesFor([ev.id]), members(ev.team_id)]);
+    const [resp, team_] = await Promise.all([responsesFor([ev.id]), members(ev.team_id, true)]);
     if (my !== seq) return;
     const staff = A.isStaff();
     const sum = summarize(ev, resp, team_);
@@ -9648,7 +9653,10 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       [['yes', 'Présent'], ['maybe', 'Peut-être'], ['no', 'Absent']].forEach(([s, l]) => {
         const b = btn(l, 'rsvp-btn quick ' + s, async () => {
           if (s === cur) return;
+          const show = v => row.querySelectorAll('.rsvp-btn').forEach(x => x.setAttribute('aria-pressed', String(x.classList.contains(v))));
+          show(s);   // affichée tout de suite ; remise à l'ancienne si l'envoi échoue
           const ok = await answer(ev.id, s, p.id);
+          if (!ok) show(cur || 'aucune');
           if (ok) { if (ok !== 'queued') E.toast(`Réponse enregistrée : ${l.toLowerCase()}.`); render(root, id, true); }
         });
         b.setAttribute('aria-pressed', String(cur === s));
@@ -12279,7 +12287,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     const ids = (evs || []).map(e => e.id);
     const { data: sheets } = ids.length ? await sb.from('match_sheets').select('event_id, published, data').in('event_id', ids) : { data: [] };
     const byEv = {}; (sheets || []).forEach(s => { byEv[s.event_id] = s; });
-    const me = A.user().id;
+    const me = (A.user() || {}).id;   // déconnexion pendant le chargement
     return (evs || []).map(ev => {
       const s = byEv[ev.id];
       let mine = null;
@@ -13158,7 +13166,7 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     const wrap = el('div', 'pres-page');
     wrap.appendChild(el('h2', 'pres-title', 'Comment ça marche'));
     parts.forEach((x, i) => {
-      const card = el('section', 'pres-card', `<div class="pres-text"><span class="pres-n">${i + 1}</span><h3>${x.t}</h3><p>${x.p}</p></div><div class="pres-shot"><img src="img/accueil/${x.img}.jpg" alt="Capture : ${x.t.toLowerCase()}" loading="lazy" width="390" height="545"></div>`);
+      const card = el('section', 'pres-card', `<div class="pres-text"><span class="pres-n">${i + 1}</span><h3>${x.t}</h3><p>${x.p}</p></div><div class="pres-shot"><img src="img/accueil/${x.img}.webp" alt="Capture : ${x.t.toLowerCase()}" loading="lazy" width="390" height="545"></div>`);
       wrap.appendChild(card);
     });
     wrap.appendChild(el('div', 'pres-club', '<h3>Tout le club, pas seulement une équipe</h3><ul><li>Autant d’équipes que tu veux : séniors, réserve, jeunes, féminines…</li><li>Un seul code pour rejoindre le club ; le bureau gère toutes les équipes.</li><li>Moins de 15 ans : un parent gère le compte de ses enfants depuis le sien.</li></ul>'));

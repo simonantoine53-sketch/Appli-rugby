@@ -3,8 +3,8 @@
 // signé par le serveur (une personne, un événement). Sur iPhone, pas de boutons : l'appui ouvre l'écran de réponse.
 // Hors ligne : l'appli est gardée en cache (une version par build, VERSION et SHELL écrits par build.js) ;
 // les dernières données lues (base Supabase) restent consultables ; une réponse donnée sans réseau attend son envoi.
-const VERSION = '202612211416';
-const SHELL = ["./","index.html","manifest.json","icons/icon-192.png","icons/icon-180.png","icons/icon-512.png","css/style.css?v=202612211416","js/update.js?v=202612211416","js/legal.js?v=202612211416","js/consent.js?v=202612211416","js/selects.js?v=202612211416","js/dialog.js?v=202612211416","js/icons.js?v=202612211416","js/field.js?v=202612211416","js/formations.js?v=202612211416","js/objects.js?v=202612211416","js/export.js?v=202612211416","vendor/supabase.min.js?v=202612211416","js/config.js?v=202612211416","js/offline.js?v=202612211416","js/demo.js?v=202612211416","js/editor.js?v=202612211416","js/account.js?v=202612211416","js/push.js?v=202612211416","js/profile.js?v=202612211416","js/compte.js?v=202612211416","js/admin.js?v=202612211416","js/agenda.js?v=202612211416","js/messages.js?v=202612211416","js/chat.js?v=202612211416","js/matchstats.js?v=202612211416","js/club.js?v=202612211416","js/stats.js?v=202612211416","js/sponsors.js?v=202612211416","js/calimport.js?v=202612211416","js/sheets.js?v=202612211416","js/tour.js?v=202612211416","js/hub.js?v=202612211416","vendor/591.supabase.js","vendor/html2canvas.min.js","vendor/qrcode.min.js"];
+const VERSION = '202612230210';
+const SHELL = ["./","index.html","manifest.json","icons/icon-192.png","icons/icon-180.png","icons/icon-512.png","css/style.css?v=202612230210","js/update.js?v=202612230210","js/legal.js?v=202612230210","js/consent.js?v=202612230210","js/selects.js?v=202612230210","js/dialog.js?v=202612230210","js/icons.js?v=202612230210","js/field.js?v=202612230210","js/formations.js?v=202612230210","js/objects.js?v=202612230210","js/export.js?v=202612230210","vendor/supabase.min.js?v=202612230210","js/config.js?v=202612230210","js/offline.js?v=202612230210","js/demo.js?v=202612230210","js/editor.js?v=202612230210","js/account.js?v=202612230210","js/push.js?v=202612230210","js/profile.js?v=202612230210","js/compte.js?v=202612230210","js/admin.js?v=202612230210","js/agenda.js?v=202612230210","js/messages.js?v=202612230210","js/chat.js?v=202612230210","js/matchstats.js?v=202612230210","js/club.js?v=202612230210","js/stats.js?v=202612230210","js/sponsors.js?v=202612230210","js/calimport.js?v=202612230210","js/sheets.js?v=202612230210","js/tour.js?v=202612230210","js/hub.js?v=202612230210","vendor/591.supabase.js","vendor/html2canvas.min.js","vendor/qrcode.min.js"];
 const APP = 'rugbeo-app-' + VERSION, DATA = 'rugbeo-data', QUEUE = 'rugbeo-queue';
 // Lectures par fonction (POST) gardées pour le hors ligne : uniquement des lectures
 const READ_RPC = /\/rest\/v1\/rpc\/(team_view_counts|drawing_view_stats|attendance_stats|my_kids_login|guardian_contact|get_shared_drawing|club_creation_open|demo_snapshot|my_start|message_stats_many)$/;
@@ -24,25 +24,48 @@ const offlineCopy = res => {
   return res.blob().then(b => new Response(b, { status: res.status, statusText: res.statusText, headers: h }));
 };
 const tell = msg => self.clients.matchAll({ type: 'window' }).then(list => list.forEach(c => c.postMessage(msg)));
-// Clé de cache d'une lecture : l'adresse, plus le corps pour une fonction (POST)
+// Clé de cache d'une lecture : l'adresse, plus le corps pour une fonction (POST).
+// Une date proche de maintenant (« les événements à partir de maintenant ») change à chaque ouverture : on l'enlève de la clé,
+// sinon la copie gardée ne serait jamais retrouvée. Les autres dates (début de saison…) restent.
+const nearNow = d => Math.abs(new Date(decodeURIComponent(d)) - Date.now()) < 20 * 864e5;
 async function dataKey(req) {
-  if (req.method === 'GET') return req.url;
+  if (req.method === 'GET') return req.url.replace(/([gl]te?\.)(\d{4}-\d\d-\d\dT[^&]*)/g, (m, op, d) => (nearNow(d) ? op + 'maintenant' : m));
   const body = await req.clone().text();
   return req.url + '?__body=' + encodeURIComponent(body).slice(0, 1500);
 }
+// Réseau très lent (stade, vestiaire) : au bout de ce délai, on montre la copie gardée s'il y en a une ;
+// la requête continue et met la copie à jour. Sans copie, on attend le réseau. Pas pour une fiche précise (compo, dessin,
+// profil, réglages) : elle peut être modifiée puis enregistrée, il faut la version à jour.
+const PAGE_LIMIT = 4000, DATA_LIMIT = 6000;
+const ONE_ITEM = /[?&](id|event_id)=eq\.|\/(match_sheets|match_stats|[a-z_]*settings)\?(?!.*event_id=in)/;
+let slow = false;   // un délai vient d'être dépassé : les lectures suivantes n'attendent presque plus, jusqu'à la prochaine réponse du réseau
+function orCopy(net, limit, copy) {
+  let timer;
+  const late = new Promise(ok => { timer = setTimeout(() => copy().then(hit => { if (hit) { slow = true; ok(hit); } }, () => {}), slow ? 500 : limit); });
+  return Promise.race([net.finally(() => clearTimeout(timer)), late]);
+}
 async function networkFirst(req) {
   const key = await dataKey(req);
-  try {
-    const res = await fetch(req);
-    // Seulement les lectures d'un compte connecté (jeton de session), jamais celles d'un visiteur
-    if (res.ok && /^Bearer ey/.test(req.headers.get('Authorization') || '')) { const c = await caches.open(DATA); c.put(key, res.clone()); }
-    return res;
-  } catch (err) {
+  const copy = async () => {
     const hit = await (await caches.open(DATA)).match(key);
-    if (!hit) throw err;
+    if (!hit) return null;
     tell({ type: 'offline-data' });
     return offlineCopy(hit);
-  }
+  };
+  const net = (async () => {
+    try {
+      const res = await fetch(req);
+      slow = false;
+      // Seulement les lectures d'un compte connecté (jeton de session), jamais celles d'un visiteur
+      if (res.ok && /^Bearer ey/.test(req.headers.get('Authorization') || '')) { const c = await caches.open(DATA); c.put(key, res.clone()); }
+      return res;
+    } catch (err) {
+      const hit = await copy();
+      if (!hit) throw err;
+      return hit;
+    }
+  })();
+  return ONE_ITEM.test(req.url) ? net : orCopy(net, DATA_LIMIT, copy);
 }
 async function appFile(req) {
   const c = await caches.open(APP);
@@ -59,14 +82,16 @@ async function appFile(req) {
   }
 }
 async function page(req) {
-  try {
-    const res = await fetch(req);
-    if (res.ok) (await caches.open(APP)).put('index.html', res.clone());
-    return res;
-  } catch (err) {
-    const c = await caches.open(APP);
-    return (await c.match('index.html')) || (await c.match('./')) || Response.error();
-  }
+  const copy = async () => { const c = await caches.open(APP); return (await c.match('index.html')) || (await c.match('./')); };
+  const net = (async () => {
+    try {
+      const res = await fetch(req);
+      slow = false;
+      if (res.ok) (await caches.open(APP)).put('index.html', res.clone());
+      return res;
+    } catch (err) { return (await copy()) || Response.error(); }
+  })();
+  return orCopy(net, PAGE_LIMIT, copy);
 }
 
 self.addEventListener('fetch', e => {
