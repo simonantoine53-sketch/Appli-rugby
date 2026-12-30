@@ -42,10 +42,10 @@
 
   /* ---------- Données ---------- */
   // Photos : seulement pour la fiche d'un événement (elles pèsent environ 45 Ko chacune, inutiles pour les listes)
-  async function members(teamId, photos) {
-    const { data } = await sb.from('team_members').select(`user_id, role, status, plays, profiles!team_members_user_profile_fk(display_name${photos ? ', avatar' : ''})`).eq('team_id', teamId).eq('status', 'active');
+  async function members(teamId, photos, posts) {
+    const { data } = await sb.from('team_members').select(`user_id, role, status, plays, profiles!team_members_user_profile_fk(display_name${photos ? ', avatar' : ''}${posts ? ', positions' : ''})`).eq('team_id', teamId).eq('status', 'active');
     // Convoqués : les joueurs, et le staff (coach, admin) qui « joue aussi »
-    return (data || []).map(m => ({ id: m.user_id, role: m.role, plays: !!m.plays, convoked: m.role === 'player' || !!m.plays, name: (m.profiles && m.profiles.display_name) || 'Membre', photo: m.profiles && m.profiles.avatar })).sort((a, b) => a.name.localeCompare(b.name));
+    return (data || []).map(m => ({ id: m.user_id, role: m.role, plays: !!m.plays, convoked: m.role === 'player' || !!m.plays, name: (m.profiles && m.profiles.display_name) || 'Membre', photo: m.profiles && m.profiles.avatar, posts: (m.profiles && m.profiles.positions) || [] })).sort((a, b) => a.name.localeCompare(b.name));
   }
   async function responsesFor(ids) {
     if (!ids.length) return [];
@@ -64,6 +64,41 @@
     const count = s => mine.filter(r => r.status === s && players.find(m => m.id === r.user_id)).length;
     const meConvoked = !!players.find(m => m.id === (A.user() || {}).id);
     return { yes: count('yes'), no: count('no'), maybe: count('maybe'), none: players.filter(p => !byUser[p.id]).length, players: players.length, byUser, meConvoked };
+  }
+
+  /* ---------- Postes couverts (staff) : aurons-nous une mêlée, une charnière… avec les présents ? ---------- */
+  // Le premier poste du profil compte ; le second sert de solution de rechange. [nom, postes, joueurs à XV]
+  const LINES = [['1re ligne', ['Pilier', 'Talonneur'], 3], ['2e ligne', ['2e ligne'], 2], ['3e ligne', ['3e ligne'], 3],
+    ['Charnière', ['Demi de mêlée', 'Demi d’ouverture'], 2], ['Centres', ['Centre'], 2], ['Ailiers et arrière', ['Ailier', 'Arrière'], 3]];
+  const FORWARDS = LINES.slice(0, 3).flatMap(l => l[1]);
+  /** « 7 avants, 5 trois-quarts » parmi les joueurs qui ont renseigné leur poste. */
+  function split(list) {
+    const known = list.filter(m => m.posts.length), f = known.filter(m => FORWARDS.includes(m.posts[0])).length;
+    return known.length ? `${plural(f, 'avant', 'avants')}, ${known.length - f} trois-quarts` : '';
+  }
+  function coverage(list, youth) {
+    const known = list.filter(m => m.posts.length);
+    if (!known.length) return null;
+    const box = el('div', 'cover'), row = el('div', 'cover-lines');
+    LINES.forEach(([name, posts, need]) => {
+      const main = known.filter(m => posts.includes(m.posts[0])), spare = known.filter(m => !main.includes(m) && m.posts.some(p => posts.includes(p)));
+      const any = main.concat(spare), missing = posts.length > 1 ? posts.filter(p => !any.some(m => m.posts.includes(p))) : [];
+      // Équipes de jeunes : effectifs différents du XV, on compte sans juger
+      const state = youth ? '' : main.length >= need && !missing.length ? ' ok' : any.length >= need && !missing.length ? ' mid' : ' low';
+      const c = el('div', 'cover-line' + state, `<strong>${main.length}${youth ? '' : `<i>/${need}</i>`}</strong><span>${name}</span>${spare.length ? `<small>+${spare.length} en dépannage</small>` : ''}${!youth && missing.length ? `<small class="cover-miss">sans ${missing.map(p => p.toLowerCase()).join(' ni ')}</small>` : ''}`);
+      row.appendChild(c);
+    });
+    box.appendChild(el('div', 'todo-head', 'Postes couverts par les présents'));
+    box.appendChild(row);
+    const blank = list.length - known.length;
+    if (blank) box.appendChild(el('small', 'muted', `${plural(blank, 'présent n’a', 'présents n’ont')} pas indiqué de poste dans ${blank > 1 ? 'leur' : 'son'} profil.`));
+    return box;
+  }
+  /** Présents et peut-être d'un événement, avec leurs postes (séances d'entraînement). */
+  async function roster(ev) {
+    const [resp, all] = await Promise.all([responsesFor([ev.id]), members(ev.team_id, false, true)]);
+    const by = s => all.filter(m => m.convoked && resp.some(r => r.user_id === m.id && r.status === s));
+    return { yes: by('yes'), maybe: by('maybe') };
   }
 
   /** Événements à venir (14 jours) pour l'accueil. */
@@ -308,7 +343,8 @@
     if (my !== seq) return;
     if (error || !ev) { root.appendChild(el('p', 'library-empty', 'Cet événement n’existe plus.')); root.appendChild(btn('‹ Retour à l’agenda', 'outline', () => E.go('agenda'))); return; }
     if (A.team() && ev.team_id !== A.team().id) A.selectTeam(ev.team_id);
-    const [resp, team_] = await Promise.all([responsesFor([ev.id]), members(ev.team_id, true)]);
+    const SE = window.RugbySeances, RI = window.RugbyRides;
+    const [resp, team_, session] = await Promise.all([responsesFor([ev.id]), members(ev.team_id, true, true), SE && ev.kind === 'training' ? SE.forEvent(ev.id).catch(() => null) : null]);
     if (my !== seq) return;
     const staff = A.isStaff();
     const sum = summarize(ev, resp, team_);
@@ -401,6 +437,7 @@
     const groups = [['yes', 'Présents'], ['maybe', 'Peut-être'], ['no', 'Absents']];
     const who = el('div', 'ev-who');
     who.appendChild(counts(sum));
+    if (staff && !ev.cancelled && ev.kind !== 'other') { const cov = coverage(players.filter(p => sum.byUser[p.id] && sum.byUser[p.id].status === 'yes'), (A.team() || {}).youth); if (cov) who.appendChild(cov); }
     if (staff && sum.none && !ev.cancelled) {
       const nonRep = players.filter(p => !sum.byUser[p.id]);
       const acts = el('div', 'ev-remind');
@@ -720,5 +757,5 @@
 
   /** Accueil → « Voir le programme du club » : Agenda, onglet Le club. */
   const showClub = () => { tab = 'club'; E.go('agenda'); };
-  window.RugbyAgenda = { render, upcoming, answer, remind, openForm, notify, openSubscribe, label, short, time, dayShort, showClub, askVideo, openVideo };
+  window.RugbyAgenda = { render, upcoming, roster, split, answer, remind, openForm, notify, openSubscribe, label, short, time, dayShort, showClub, askVideo, openVideo };
 })();

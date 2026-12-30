@@ -1988,6 +1988,18 @@ details.msg-stats[open] { background: var(--panel); border: 1px solid var(--bord
 .chat-report ol { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--muted); }
 .msg-form #msg-as { width: 100%; max-width: 100%; }
 
+/* ---------- Postes couverts (fiche d'un événement, staff) ---------- */
+.cover { background: var(--panel); border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.cover-lines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cover-line { display: flex; flex-direction: column; border-radius: 8px; background: var(--subtle); padding: 8px 10px; font-size: 13px; min-width: 0; }
+.cover-line strong { font-family: var(--font-display, inherit); font-size: 20px; font-variant-numeric: tabular-nums; }
+.cover-line i { font-style: normal; font-size: 14px; opacity: .75; }
+.cover-line small { font-size: 12px; }
+.cover-line.ok { background: var(--success-soft); color: var(--success-ink); }
+.cover-line.mid { background: var(--warning-soft); color: var(--warning-ink); }
+.cover-line.low { background: var(--danger-soft); color: var(--danger-ink); }
+@media (min-width: 900px) { .cover-lines { grid-template-columns: repeat(6, 1fr); } }
+
 /* ---------- Effectif : recherche et filtre ---------- */
 .members-find { display: flex; flex-direction: column; gap: 8px; }
 .members-find input { font: inherit; font-size: 16px; min-height: var(--tap); padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; width: 100%; background: var(--panel); color: var(--text); }
