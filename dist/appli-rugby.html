@@ -5515,12 +5515,23 @@ details.msg-stats[open] { background: var(--panel); border: 1px solid var(--bord
     return s;
   }
 
+  /** Cadre d'une miniature (repère à l'horizontale) : les objets et un peu d'air autour, au moins un tiers du terrain. */
+  function actionBox(spec, objects) {
+    const { Wl, Hl } = spec, b = objects.map(bounds).filter(r => r && isFinite(r.x + r.y + r.w + r.h));
+    if (!b.length) return `0 0 ${Wl} ${Hl}`;
+    let x1 = Math.min(...b.map(r => r.x)), y1 = Math.min(...b.map(r => r.y)), x2 = Math.max(...b.map(r => r.x + r.w)), y2 = Math.max(...b.map(r => r.y + r.h));
+    if (!spec.landscape) [x1, y1, x2, y2] = [y1, Hl - x2, y2, Hl - x1];   // dessin vertical : tourné d'un quart de tour
+    const ratio = Wl / Hl, w = Math.min(Wl, Math.max(Wl / 3, (x2 - x1) * 1.25, (y2 - y1) * 1.25 * ratio)), h = w / ratio;
+    const at = (a, z, size, max) => Math.max(0, Math.min(max - size, (a + z - size) / 2));
+    return [at(x1, x2, w, Wl), at(y1, y2, h, Hl), w, h].map(n => +n.toFixed(1)).join(' ');
+  }
   /** Miniature des cartes de stratégie : toujours à l'horizontale (un dessin fait en vertical sur téléphone est tourné),
       pour des cartes compactes. Les joueurs et les textes restent droits. */
   function thumbSvg(settings, objects) {
     const spec = fieldSpec(settings || {});
-    if (spec.landscape) return sceneSvg(settings || {}, objects);
-    const s = svgEl('svg', { xmlns: SVG_NS, viewBox: `0 0 ${spec.Wl} ${spec.Hl}` });
+    const box = actionBox(spec, objects);   // zoom sur l'action : à cette taille, un terrain entier est illisible
+    if (spec.landscape) { const full = sceneSvg(settings || {}, objects); full.setAttribute('viewBox', box); return full; }
+    const s = svgEl('svg', { xmlns: SVG_NS, viewBox: box });
     const g = svgEl('g', { transform: `translate(0 ${spec.Hl}) rotate(-90)` });
     g.appendChild(renderField(spec));
     objects.forEach(o => {
