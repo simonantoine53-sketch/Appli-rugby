@@ -43,6 +43,7 @@
   /** Déconnexion : effacer les données gardées sur l'appareil. */
   async function clearData() {
     write([]);
+    try { ['rugbeo-chrono', 'rugbeo-seance-attente'].forEach(k => localStorage.removeItem(k)); } catch (e) { /* stockage bloqué */ }
     if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'clear-data' });
     try { if (window.caches) await Promise.all([caches.delete('rugbeo-data'), caches.delete('rugbeo-queue')]); } catch (e) { /* pas de cache */ }
   }

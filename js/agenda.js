@@ -379,6 +379,8 @@
       const b = btn(staff ? 'Stats du match' : 'Voir les stats', 'secondary small', () => MS.open(ev));
       if (staff) tools.appendChild(b); else MS.has(ev.id).then(ok => { if (ok) tools.insertBefore(b, tools.children[1] || null); });
     }
+    if (session) tools.appendChild(btn('Voir la séance', 'secondary small', () => SE.open(session.id)));
+    else if (staff && SE && ev.kind === 'training' && !ev.cancelled) tools.appendChild(btn('Préparer la séance', 'secondary small', () => SE.prepare(ev)));
     tools.appendChild(btn('Ajouter à mon agenda', 'outline small', () => downloadIcs(ev)));
     if (staff) {
       tools.appendChild(btn('Modifier', 'outline small', () => openForm(ev)));

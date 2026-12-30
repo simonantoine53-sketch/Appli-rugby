@@ -32,7 +32,6 @@
   /* ---------- Fonctionnalités à venir ---------- */
   const SOON = {
     agenda: { icon: 'agenda', title: 'Agenda et convocations', coach: 'Crée tes matchs et entraînements. Tes joueurs répondent présent, peut-être ou absent en un appui, reçoivent un rappel, et tu vois tout de suite qui manque.', player: 'Tous les matchs et entraînements de ton équipe. Tu réponds présent, peut-être ou absent en un appui et tu reçois un rappel avant chaque rendez-vous.' },
-    seances: { icon: 'seances', title: 'Séances d’entraînement', coach: 'Assemble tes stratégies et tes exercices en une séance chronométrée, avec le matériel à prévoir, et rattache-la à l’entraînement.', player: '' },
     compos: { icon: 'compos', title: 'Compositions et feuille de match', coach: 'Place tes joueurs sur les 15 postes et les remplaçants, publie la compo à l’équipe et imprime la feuille de match aux couleurs du club.', player: '' }
   };
   const INTEREST_KEY = 'rugby-interest';
@@ -118,7 +117,7 @@
     // Compos : pour les joueurs, seulement quand le coach en a publié une (sinon l'onglet reste caché)
     const showCompos = A.isStaff() || !!(data && (data.sheets || []).some(m => m.sheet === 'published'));
     const items = (active ? NAV : NAV.filter(([id]) => id === 'home' || id === 'strats')).filter(([id]) => id !== 'compos' || showCompos);
-    const cur = view === 'soon' ? 'home' : view;
+    const cur = view === 'soon' ? 'home' : view === 'seances' ? 'agenda' : view;
     const unanswered = data && data.agenda ? data.agenda.events.filter(e => e.convoked && !e.mine).length : 0;
     // Pastilles de l'équipe affichée seulement (pas celles de l'équipe ouverte juste avant)
     const fresh = data && data.team && A.team() && data.team.id === A.team().id;
@@ -265,8 +264,9 @@
     let d;
     try {
       const MS = window.RugbyMessages;
-      const [hd, ag, sh, msgs] = await Promise.all([A.homeData(), AG() ? AG().upcoming(team).catch(() => null) : null, SH() ? SH().upcoming(team).catch(() => null) : null, MS ? MS.inbox(team).catch(() => null) : null]);
-      d = hd; if (d) { d.agenda = ag || { events: [], total: 0 }; d.sheets = sh || []; d.messages = msgs || { unread: [], pinned: [], count: 0 }; }
+      const SE = window.RugbySeances;
+      const [hd, ag, sh, msgs, se] = await Promise.all([A.homeData(), AG() ? AG().upcoming(team).catch(() => null) : null, SH() ? SH().upcoming(team).catch(() => null) : null, MS ? MS.inbox(team).catch(() => null) : null, SE && staff ? SE.upcoming(team).catch(() => null) : null]);
+      d = hd; if (d) { d.agenda = ag || { events: [], total: 0 }; d.sheets = sh || []; d.session = se; d.messages = msgs || { unread: [], pinned: [], count: 0 }; }
     } catch (e) { d = null; }
     if (my !== seq) return;
     data = d; renderChrome();
@@ -407,7 +407,7 @@
       tile('invite', 'Inviter', 'Joueurs, coachs, membres du club', () => A.shareCode());
       tile('messages', 'Messages', d.messages && d.messages.count ? plural(d.messages.count, 'non lu', 'non lus') : 'Informer l’équipe ou le club', () => E.go('messages'), { badge: d.messages && d.messages.count });
       tile('agenda', 'Agenda', nextLabel(d), () => E.go('agenda'));
-      tile('seances', 'Séances', 'Préparer l’entraînement', () => E.go('soon', 'seances'), { soon: true });
+      tile('seances', 'Séances', sessionLabel(d), () => E.go('seances'));
       tile('compos', 'Compos', sheetLabel(d), () => E.go('compos'));
     } else {
       tile('strats', 'Stratégies', d.toWatch.length ? plural(d.toWatch.length, 'à regarder', 'à regarder') : plural(d.published.length, 'de l’équipe', 'de l’équipe'), () => { A.setLibTab('team'); E.go('strats'); }, { badge: d.toWatch.length });
@@ -429,6 +429,12 @@
     return `${AG().dayShort(m.starts_at)} · ${st}`;
   }
 
+  /** Info vivante de la tuile Séances : le prochain entraînement est-il préparé ? */
+  function sessionLabel(d) {
+    if (!d.session) return 'Préparer l’entraînement';
+    return `${AG().dayShort(d.session.ev.starts_at)} · ${d.session.blocks ? plural(d.session.blocks, 'exercice', 'exercices') : 'à préparer'}`;
+  }
+
   /** Info vivante de la tuile Agenda : le prochain rendez-vous. */
   function nextLabel(d) {
     const ev = d.agenda && d.agenda.events[0];
@@ -445,6 +451,7 @@
     else if (v === 'compos') { if (SH()) SH().render($('#hub-compos'), location.hash.split('/')[2] || ''); }
     else if (v === 'messages') { if (window.RugbyMessages) window.RugbyMessages.render($('#hub-messages'), (location.hash.split('/')[2] || '').split('?')[0]); }
     else if (v === 'agenda') { if (AG()) AG().render($('#hub-agenda'), (location.hash.split('/')[2] || '').split('?')[0], location.hash.split('/')[3] === 'repondre'); else renderSoon('agenda', '#hub-agenda'); }
+    else if (v === 'seances') { if (window.RugbySeances) window.RugbySeances.render($('#hub-seances'), location.hash.startsWith('#/soon') ? '' : (location.hash.split('/')[2] || '').split('?')[0]); }
     else if (v === 'soon') renderSoon(location.hash.split('/')[2] || 'agenda', '#hub-soon');
     else if (v === 'account' && active) A.renderAccountPage();
   }
