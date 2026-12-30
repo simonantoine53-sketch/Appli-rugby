@@ -85,12 +85,32 @@
       team_events: snap.team_events, event_responses: snap.event_responses, drawings: snap.drawings, drawing_views: snap.drawing_views,
       drawing_comments: snap.drawing_comments, match_sheets: snap.match_sheets, formations: [], announcements: [], feature_flags: [], feedback: []
     };
+    extras(snap);
     // Vue joueur : un joueur de l'équipe (le premier par ordre d'arrivée), sinon le coach
     const players = snap.team_members.filter(m => m.role === 'player' && m.status === 'active').sort((a, b) => String(a.user_id).localeCompare(String(b.user_id)));
     const me = (role === 'joueur' && players[0]) || snap.team_members.find(m => m.role === 'coach') || snap.team_members[0];
     ME = me && me.user_id;
     const legal = window.RugbyLegal;
     DB.profile_private = [{ user_id: ME, terms_version: legal ? legal.version : '' }];
+  }
+
+  /** Séance et covoiturage d'exemple, fabriqués ici à partir du club de démo (rien de plus à garder en base). */
+  function extras(snap) {
+    const soon = f => (snap.team_events || []).filter(e => !e.cancelled && new Date(e.starts_at) > Date.now() && f(e)).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))[0];
+    // Le club de démo ne joue qu'à domicile : un déplacement la semaine d'après, pour montrer le covoiturage
+    const home = soon(e => e.kind === 'match'), later = t => t && new Date(+new Date(t) + 7 * 864e5).toISOString();
+    if (home && !soon(e => e.kind === 'match' && e.home === false)) snap.team_events.push(Object.assign({}, home, { id: 'demo-deplacement', opponent: 'RC Les Collines', home: false, starts_at: later(home.starts_at), meet_at: later(home.meet_at), location: 'Stade des Collines', notes: null }));
+    const tr = soon(e => e.kind === 'training'), away = soon(e => e.kind === 'match' && e.home === false), play = (snap.drawings || []).find(d => d.visibility === 'team');
+    const b = (id, kind, title, min, notes, gear, drawing_id) => ({ id, kind, title, min, notes, gear, drawing_id: drawing_id || null });
+    DB.training_sessions = tr ? [{ id: 'demo-seance', team_id: tr.team_id, event_id: tr.id, title: 'Lancements et défense', shared: true, updated_at: new Date().toISOString(), data: { goal: 'Être propres sur nos lancements avant samedi', target: 90, blocks: [
+      b('b1', 'warmup', 'Touché en mouvement', 10, 'Terrain réduit, on parle.', { ball: 1, disc: 4, bib: 8 }), b('b2', 'skill', 'Passes en ligne, à 4', 12, 'Mains en avant, on attaque le ballon.', { ball: 4, disc: 8 }),
+      b('b3', 'contact', 'Plaquage au sac', 12, 'Tête du bon côté, on serre les bras.', { bag: 4 }), b('b4', 'break', 'Pause eau', 3, '', {}),
+      b('b5', 'strategy', play ? play.title : 'Lancements de jeu', 20, 'Lentement d’abord, puis à vitesse de match.', { ball: 2, disc: 6 }, play && play.id), b('b6', 'game', 'Opposition à thème', 20, 'Un lancement obligatoire après chaque arrêt.', { ball: 1, bib: 12 }),
+      b('b7', 'cooldown', 'Étirements et bilan', 8, '', {})] } }] : [];
+    const crew = away ? snap.team_members.filter(m => m.team_id === away.team_id && m.role === 'player' && m.status === 'active').slice(3, 9) : [];
+    const name = id => ((snap.profiles || []).find(p => p.id === id) || {}).display_name || 'Joueur';
+    DB.event_rides = crew.length > 4 ? [{ id: 'v1', event_id: away.id, driver_id: crew[0].user_id, driver_name: name(crew[0].user_id), seats: 4, from_place: 'Parking du stade', leaves_at: '12:15:00', note: 'Retour vers 19 h', created_at: '1' }, { id: 'v2', event_id: away.id, driver_id: crew[1].user_id, driver_name: name(crew[1].user_id), seats: 2, from_place: 'Gare', leaves_at: '12:30:00', note: null, created_at: '2' }] : [];
+    DB.ride_passengers = DB.event_rides.length ? [2, 3].map(i => ({ ride_id: 'v1', event_id: away.id, user_id: crew[i].user_id })).concat({ ride_id: 'v2', event_id: away.id, user_id: crew[4].user_id }) : [];
   }
 
   // Relations demandées dans select('…, owner:profiles!fk(display_name), teams(…)') : on les reconstitue

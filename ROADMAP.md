@@ -112,8 +112,15 @@ Priorités décidées le 8 octobre 2026, mises à jour le 21 octobre 2026 (lots 
 - Mode hors ligne : appli en cache liée à la version, dernières données consultées, bandeau « Hors ligne », réponses envoyées au retour du réseau, données effacées à la déconnexion.
 - Mode sombre : Clair / Sombre / Automatique, contrastes vérifiés, impressions et exports toujours en clair.
 
+## Séances, covoiturage, effectif (26 décembre 2026, à valider par Simon)
+- **Séances d'entraînement** (`js/seances.js`, migration 0046) : exercices chronométrés, stratégies du coach, matériel à sortir calculé, durée comparée au temps prévu, rattachement à un entraînement (heures réelles, présents), séance type ou reprise d'une ancienne, montrée ou non à l'équipe, WhatsApp, fiche A4, chrono de terrain (bip, vibration, reprise après rechargement).
+- **Covoiturage** (`js/covoiturage.js`, migration 0047) : sur les matchs à l'extérieur et les rendez-vous ; coupé dans les équipes jeunes pour l'instant ; effacé 30 jours après.
+- **Postes couverts par les présents** sur la fiche d'un événement (staff, équipes adultes).
+- **Effectif** : recherche (nom, poste, numéro) et filtres Avants / Trois-quarts / Staff au-delà de 10 membres.
+- Vignettes de stratégies cadrées sur l'action.
+- Pas fait : notifications du covoiturage (place prise, voiture retirée), règle pour un joueur mineur dans la voiture d'un adulte autre que son parent (à décider par Simon : accord du parent ?), puis ouverture aux équipes jeunes.
+
 ## Plus tard
-- **Covoiturage** pour les matchs à l'extérieur.
 - **Espace bénévoles** : buvette, arbitrage de touche, tâches du club.
 - **Cotisations** : suivi de qui a payé et paiement en ligne via SumUp ou HelloAsso. À valider d'abord avec le président du club.
 - **Bibliothèque de départ** de l'éditeur (plans de jeu types 1-3-3-1, 2-4-2, pods…) : choisir les plans avec le coach avant de les construire.

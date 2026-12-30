@@ -77,5 +77,6 @@ Le choix est automatique (`js/config.js`, liste `PROD_HOSTS`). Un futur nom de d
 ```bash
 python3 -m http.server 8765      # depuis la racine du dépôt
 node tests/e2e.js                # vue téléphone et ordinateur, captures dans tests/out/
+node tests/seances.js            # séances et chrono (« ordinateur » pour l'autre vue) ; de même covoiturage.js et effectif.js
 node tests/sw-unit.js            # service worker : boutons de réponse dans la notification (sans navigateur)
 ```
