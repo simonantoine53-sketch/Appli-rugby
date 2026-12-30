@@ -1235,9 +1235,34 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
     const head = el('div', 'members-head', `<span class="muted">${members.length} membre${members.length > 1 ? 's' : ''}</span>`);
     head.appendChild(btn('Inviter', 'primary small', shareCode));
     list.appendChild(head);
+    // Effectif fourni : on cherche par nom, poste ou numéro, et on filtre avants / trois-quarts
+    const shown = [];
+    if (members.length > 10) {
+      const FW = ['Pilier', 'Talonneur', '2e ligne', '3e ligne'], plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase();
+      const find = el('div', 'members-find'), q = el('input'), chips = el('div', 'chips'), none = el('p', 'library-empty hidden', 'Personne ne correspond.');
+      q.type = 'search'; q.placeholder = 'Chercher un nom, un poste, un numéro'; q.setAttribute('aria-label', q.placeholder);
+      let group = 'all';
+      const apply = () => {
+        const words = plain(q.value).split(/\s+/).filter(Boolean); let n = 0;
+        shown.forEach(({ m, row }) => {
+          const p = m.profiles || {}, posts = p.positions || [], main = posts[0];
+          const inGroup = group === 'all' || (group === 'staff' ? m.role !== 'player' : group === 'fw' ? FW.includes(main) : group === 'bk' ? !!main && !FW.includes(main) : m.role === 'player' && !main);
+          const text = plain([nameOf(m), posts.join(' '), p.jersey_number ? 'n°' + p.jersey_number : ''].join(' ')), ok = inGroup && words.every(w => /^\d+$/.test(w) ? String(p.jersey_number) === w : text.includes(w));
+          row.classList.toggle('hidden', !ok); if (ok) n++;
+        });
+        none.classList.toggle('hidden', !!n);
+      };
+      const has = f => members.some(m => f(m, ((m.profiles || {}).positions || [])[0]));
+      [['all', 'Tous', true], ['fw', 'Avants', has((m, p) => FW.includes(p))], ['bk', 'Trois-quarts', has((m, p) => p && !FW.includes(p))], ['staff', 'Staff', has(m => m.role !== 'player')], ['none', 'Sans poste', staff && has((m, p) => m.role === 'player' && !p)]].filter(x => x[2]).forEach(([id, label]) => {
+        const c = el('button', 'chip' + (id === group ? ' on' : ''), label); c.type = 'button'; c.setAttribute('aria-pressed', String(id === group));
+        c.onclick = () => { group = id; chips.querySelectorAll('.chip').forEach(x => { x.classList.toggle('on', x === c); x.setAttribute('aria-pressed', String(x === c)); }); apply(); };
+        chips.appendChild(c);
+      });
+      q.oninput = apply; find.append(q, chips); list.append(find, none);
+    }
     members.forEach(m => {
       const name = nameOf(m);
-      const row = el('div', 'member-row clickable');
+      const row = el('div', 'member-row clickable'); shown.push({ m, row });
       const P = window.RugbyProfile, pr = m.profiles || {};
       row.appendChild(P ? P.avatar(name, pr.avatar) : el('div', 'avatar', esc(name.trim().slice(0, 1).toUpperCase() || '?')));
       row.appendChild(el('div', 'who', `${esc(name)}${m.user_id === actorId() ? ' (moi)' : ''}<small>${esc((P && P.summary(pr)) || 'Membre depuis le ' + new Date(m.joined_at).toLocaleDateString('fr-FR'))}${pr.guardian_id && staff ? ' · compte géré par un parent' : ''}</small>`));

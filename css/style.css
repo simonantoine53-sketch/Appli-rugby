@@ -1987,3 +1987,8 @@ details.msg-stats[open] { background: var(--panel); border: 1px solid var(--bord
 .chat-report blockquote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--danger); background: var(--danger-soft); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-report ol { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--muted); }
 .msg-form #msg-as { width: 100%; max-width: 100%; }
+
+/* ---------- Effectif : recherche et filtre ---------- */
+.members-find { display: flex; flex-direction: column; gap: 8px; }
+.members-find input { font: inherit; font-size: 16px; min-height: var(--tap); padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; width: 100%; background: var(--panel); color: var(--text); }
+.members-find .chip { min-height: 36px; }
