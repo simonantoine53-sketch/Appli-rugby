@@ -2156,6 +2156,23 @@ button.se-open { cursor: pointer; }
 .cover-line.low { background: var(--danger-soft); color: var(--danger-ink); }
 @media (min-width: 900px) { .cover-lines { grid-template-columns: repeat(6, 1fr); } }
 
+/* ---------- Covoiturage ---------- */
+.rides-slot:empty { display: none; }
+.rides-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.rides-head h3 { margin: 0; font-size: 18px; }
+.rides > p { margin: 0; font-size: 15px; }
+.rides > .btn { align-self: flex-start; }
+.ride { border-top: 1px solid var(--border); padding: 10px 0 4px; display: flex; flex-direction: column; gap: 8px; }
+.ride-top { display: flex; gap: 10px; align-items: flex-start; }
+.ride-top .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ride-top small { display: block; font-size: 14px; color: var(--muted); }
+.ride-free { flex: 0 0 auto; font-size: 13px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: var(--success-soft); color: var(--success-ink); }
+.ride-free.full { background: var(--subtle); color: var(--muted); }
+.ride-people { display: flex; flex-wrap: wrap; gap: 6px; }
+.ride-chip { display: inline-flex; align-items: center; background: var(--subtle); border-radius: 8px; padding: 0 10px; min-height: 32px; font-size: 14px; }
+.ride-chip button { font: inherit; color: var(--muted); background: none; border: none; min-width: 32px; min-height: 32px; margin-right: -10px; cursor: pointer; }
+.ride-form { display: flex; flex-direction: column; gap: 12px; }
+
 /* ---------- Effectif : recherche et filtre ---------- */
 .members-find { display: flex; flex-direction: column; gap: 8px; }
 .members-find input { font: inherit; font-size: 16px; min-height: var(--tap); padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; width: 100%; background: var(--panel); color: var(--text); }
@@ -2971,9 +2988,9 @@ button.se-open { cursor: pointer; }
   const LEGAL = {
     owner: 'Antoine Simon',            // responsable du traitement, éditeur et directeur de la publication
     email: 'contact.rugbeo@gmail.com', // adresse de contact dédiée (vide : le formulaire de l'appli sert de contact)
-    updated: '4 décembre 2026',
-    version: '2026-12-04-1',
-    changes: 'discussions privées entre membres adultes du club (si le bureau les active) : lues seulement par les participants, messages signalables au bureau, conservées 12 mois après le dernier message'   // résumé affiché aux comptes existants
+    updated: '26 décembre 2026',
+    version: '2026-12-26-1',
+    changes: 'covoiturage pour les déplacements (facultatif) : le lieu et l’heure de départ et les passagers d’une voiture sont vus par l’équipe seulement, et effacés 30 jours après le déplacement'   // résumé affiché aux comptes existants
 
   };
   const $ = s => document.querySelector(s);
@@ -3007,6 +3024,7 @@ button.se-open { cursor: pointer; }
           <tr><td><strong>Profil sportif</strong> (facultatif) : photo, postes, numéro, pied fort, taille, poids, présentation</td><td>Que vos coéquipiers et vos coachs vous reconnaissent, préparer les compositions</td><td>Votre consentement (vous choisissez de le remplir et pouvez l’effacer)</td></tr>
           <tr><td><strong>Infos privées</strong> (facultatif) : téléphone, date de naissance, contact d’urgence, profession</td><td>Que le staff de votre équipe puisse vous joindre, joindre un proche en cas d’urgence, et tenir compte de vos horaires de travail</td><td>Votre consentement</td></tr>
           <tr><td><strong>Vie d’équipe</strong> : stratégies, formations, commentaires, agenda, réponses aux convocations, feuilles de match, demandes d’adhésion, qui a ouvert une stratégie</td><td>Le cœur de l’appli : partager les stratégies, organiser les matchs et entraînements</td><td>Exécution du service (contrat)</td></tr>
+          <tr><td><strong>Covoiturage</strong> (facultatif) : lieu et heure de départ, places, précision, passagers</td><td>Organiser les déplacements de l’équipe</td><td>Exécution du service (contrat)</td></tr>
           <tr><td><strong>Messages du bureau et des coachs</strong> : titre, texte, pièce jointe éventuelle (image ou PDF), date de lecture, « Bien reçu », réponses privées</td><td>Informer les membres du club et de l’équipe, savoir qui a lu, permettre une réponse à l’expéditeur</td><td>Exécution du service</td></tr>
           <tr><td><strong>Discussions entre joueurs</strong> (si le bureau du club les active, adultes seulement) : participants, messages, date de lecture, discussions coupées ou quittées, personnes bloquées, confirmation « 18 ans ou plus », messages signalés avec les messages juste avant</td><td>Permettre aux membres adultes du club de s’écrire, protéger contre les abus (signalement, blocage)</td><td>Exécution du service ; intérêt légitime pour les signalements</td></tr>
           <tr><td><strong>Notifications</strong> : adresse technique de votre appareil</td><td>Vous prévenir des convocations, compos, stratégies, messages et demandes d’adhésion</td><td>Votre consentement (autorisation de l’appareil)</td></tr>
@@ -3021,7 +3039,7 @@ button.se-open { cursor: pointer; }
 
       <h4>3. Qui voit vos données ?</h4>
       <ul>
-        <li><strong>Vos coéquipiers</strong> : votre nom, votre profil sportif, vos réponses aux convocations et ce que vous publiez dans l’équipe.</li>
+        <li><strong>Vos coéquipiers</strong> : votre nom, votre profil sportif, vos réponses aux convocations, votre voiture ou votre place en covoiturage, et ce que vous publiez dans l’équipe.</li>
         <li><strong>Le staff de votre équipe</strong> (coachs, admins) et <strong>la direction de votre club</strong> : en plus, vos infos privées et l’e-mail du parent pour les moins de 15 ans, pour les seuls besoins de l’équipe.</li>
         <li><strong>Messages du bureau et des coachs</strong> : seuls les destinataires choisis à l’envoi les reçoivent. L’expéditeur, le staff de l’équipe (pour un message de coach) et la direction du club voient qui a lu et qui a confirmé. Une réponse n’est vue que par son auteur, l’expéditeur et le staff de l’équipe (pour un message de coach) ; jamais par les autres destinataires. Pour un jeune, les messages vont au parent qui gère son compte, et ses réponses sont aussi visibles par ce parent. Seuls la direction du club et les coachs de son équipe peuvent écrire à un jeune.</li>
         <li><strong>Discussions entre joueurs</strong> : seuls les participants lisent une discussion ; ni le staff ni la direction du club n’y ont accès. Les autres participants voient quand vous avez lu leurs messages et quand vous êtes en train d’écrire. Un message signalé est masqué pour tous et transmis, avec les 10 messages qui le précèdent, à la direction du club (et à l’éditeur de l’appli), qui le supprime ou le rétablit. Les jeunes n’ont pas accès aux discussions.</li>
@@ -3047,6 +3065,7 @@ button.se-open { cursor: pointer; }
         <li><strong>Inscription jamais confirmée</strong> : supprimée après 24 heures.</li>
         <li><strong>Messages du bureau et des coachs</strong>, avec leurs lectures, réponses et pièces jointes : supprimés <strong>12 mois</strong> après l’envoi (ou plus tôt si l’expéditeur les supprime).</li>
         <li><strong>Discussions entre joueurs</strong> : une discussion est supprimée <strong>12 mois</strong> après son dernier message ; un message supprimé par son auteur est effacé tout de suite. <strong>Signalements</strong> : 12 mois.</li>
+        <li><strong>Covoiturage</strong> : effacé 30 jours après le déplacement.</li>
         <li><strong>Mesure d’usage détaillée</strong> : 13 mois. <strong>Compteurs anonymes</strong> : 25 mois.</li>
         <li><strong>Erreurs techniques</strong> : 6 mois. <strong>Essais de code d’invitation</strong> : 24 heures.</li>
         <li><strong>Vos messages</strong> : 2 ans, ou jusqu’à la suppression de votre compte.</li>
@@ -9754,6 +9773,12 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
       root.appendChild(box);
     }
 
+    // Covoiturage (déplacements) : arrive quand il est prêt, sans retarder la fiche
+    if (RI) {
+      const spot = el('div', 'rides-slot'); root.appendChild(spot);
+      RI.block(ev, team_).then(b => { if (b && my === seq) spot.replaceWith(b); else spot.remove(); }).catch(() => spot.remove());
+    }
+
     // Qui vient
     const players = team_.filter(m => m.convoked), staffList = team_.filter(m => !m.convoked);
     const groups = [['yes', 'Présents'], ['maybe', 'Peut-être'], ['no', 'Absents']];
@@ -10080,6 +10105,104 @@ const roleBadge = (r, plays) => `<span class="role-badge ${r}">${ROLE_LABEL[r] |
   /** Accueil → « Voir le programme du club » : Agenda, onglet Le club. */
   const showClub = () => { tab = 'club'; E.go('agenda'); };
   window.RugbyAgenda = { render, upcoming, roster, split, answer, remind, openForm, notify, openSubscribe, label, short, time, dayShort, showClub, askVideo, openVideo };
+})();
+
+</script>
+<script>
+/* Covoiturage d'un déplacement : qui prend sa voiture, d'où, à quelle heure, et qui monte avec.
+   Affiché sur la fiche d'un match à l'extérieur ou d'un rendez-vous. Tables event_rides et ride_passengers. */
+(function () {
+  'use strict';
+  const E = window.RugbyEditor;
+  const A = window.RugbyAccount;
+  if (!A || !A.isActive()) { window.RugbyRides = { block: async () => null }; return; }
+  const sb = A.sb;
+  const track = (name, props) => { if (window.RugbyTrack) window.RugbyTrack.track(name, props); };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+  const btn = (label, cls, fn) => { const b = el('button', 'btn ' + cls); b.type = 'button'; b.textContent = label; b.onclick = async e => { e.stopPropagation(); b.disabled = true; try { await fn(b); } finally { b.disabled = false; } }; return b; };
+  const hour = t => (t ? t.slice(0, 5).replace(':', 'h') : '');
+  const concerned = ev => !ev.cancelled && ((ev.kind === 'match' && ev.home === false) || ev.kind === 'other');
+
+  /** Bloc « Covoiturage » (null si l'événement n'est pas un déplacement). people : [{ id, name }] de l'équipe. */
+  async function block(ev, people) {
+    // Équipes jeunes : pas de covoiturage tant que la règle pour les mineurs n'est pas décidée (bloqué aussi en base, 0047)
+    if (!concerned(ev) || (A.team() || {}).youth) return null;
+    const box = el('div', 'ev-detail rides');
+    return (await fill(box, ev, people)) ? box : null;
+  }
+  async function fill(box, ev, people) {
+    const [{ data: rides, error }, { data: taken }] = await Promise.all([
+      sb.from('event_rides').select('id, driver_id, driver_name, seats, from_place, leaves_at, note').eq('event_id', ev.id).order('created_at'),
+      sb.from('ride_passengers').select('ride_id, user_id').eq('event_id', ev.id)
+    ]);
+    if (error) return false;   // pas de réseau : la fiche reste lisible sans ce bloc
+    const past = new Date(ev.starts_at) < Date.now() - 3 * 3600e3;
+    if (past && !rides.length) return false;
+    const me = A.authUser().id, who = A.user().id, forKid = who !== me;   // un parent conduit lui-même, et réserve pour son jeune
+    const name = id => { const p = people.find(x => x.id === id); return p ? p.name : 'Membre'; };
+    const again = () => fill(box, ev, people);
+    const run = async (q, msg) => { const { error: err } = await q; if (err) E.toast(A.errMsg(err)); else if (msg) E.toast(msg); await again(); return !err; };
+    const mine = rides.find(r => r.driver_id === me), seat = (taken || []).find(t => t.user_id === who);
+    const inTeam = people.some(p => p.id === who);
+
+    box.replaceChildren();
+    const free = rides.reduce((n, r) => n + r.seats - (taken || []).filter(t => t.ride_id === r.id).length, 0);
+    box.appendChild(el('div', 'rides-head', `<h3>Covoiturage</h3>${rides.length ? `<span class="muted">${free ? `${free} place${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''}` : 'complet'}</span>` : ''}`));
+    if (!rides.length) box.appendChild(el('p', 'muted', 'Personne ne propose de voiture pour l’instant.'));
+    rides.forEach(r => {
+      const on = (taken || []).filter(t => t.ride_id === r.id), left = r.seats - on.length, driver = r.driver_id === me;
+      const c = el('div', 'ride');
+      c.appendChild(el('div', 'ride-top', `<div class="grow"><strong>${esc(r.driver_name)}${driver ? ' (moi)' : ''}</strong><small>${r.leaves_at ? hour(r.leaves_at) + ' · ' : ''}${esc(r.from_place)}</small>${r.note ? `<small>« ${esc(r.note)} »</small>` : ''}</div><span class="ride-free${left ? '' : ' full'}">${left ? `${left} place${left > 1 ? 's' : ''}` : 'Complet'}</span>`));
+      if (on.length) {
+        const list = el('div', 'ride-people');
+        on.forEach(t => {
+          const chip = el('span', 'ride-chip', esc(name(t.user_id)));
+          if ((driver || A.isStaff()) && t.user_id !== who && !past) {
+            const x = el('button', '', '✕'); x.type = 'button'; x.setAttribute('aria-label', `Retirer ${name(t.user_id)} de la voiture`);
+            x.onclick = async () => { if (await window.RugbyDialog.confirm(`Retirer ${name(t.user_id)} de cette voiture ? Pense à le prévenir.`, { ok: 'Retirer' })) run(sb.from('ride_passengers').delete().match({ ride_id: r.id, user_id: t.user_id })); };
+            chip.appendChild(x);
+          }
+          list.appendChild(chip);
+        });
+        c.appendChild(list);
+      }
+      if (!past) {
+        const acts = el('div', 'ev-tools');
+        if (driver) {
+          acts.append(btn('Modifier', 'outline small', () => form(box, ev, r, again)),
+            btn('Ne plus proposer', 'outline small danger', async () => { if (!on.length || await window.RugbyDialog.confirm(`${on.length > 1 ? on.length + ' passagers comptent' : '1 passager compte'} sur toi. Retirer ta voiture ?`, { ok: 'Retirer', danger: true })) await run(sb.from('event_rides').delete().eq('id', r.id), 'Voiture retirée.'); }));
+        } else if (seat && seat.ride_id === r.id) acts.appendChild(btn(forKid ? 'Libérer sa place' : 'Libérer ma place', 'outline small', () => run(sb.from('ride_passengers').delete().match({ ride_id: r.id, user_id: who }), 'Place libérée.')));
+        else if (left && !seat && inTeam && (!mine || forKid)) acts.appendChild(btn(forKid ? `Réserver pour ${name(who).split(' ')[0]}` : 'Prendre une place', 'primary small', async () => { if (await run(sb.from('ride_passengers').insert({ ride_id: r.id, user_id: who }), 'Place réservée.')) track('ride_join'); }));
+        if (acts.children.length) c.appendChild(acts);
+      }
+      box.appendChild(c);
+    });
+    if (!mine && !past) box.appendChild(btn('Proposer ma voiture', rides.length ? 'outline' : 'secondary', () => form(box, ev, null, again)));
+    return true;
+  }
+
+  function form(box, ev, ride, done) {
+    const f = el('form', 'ride-form'), r = ride || { seats: 3, from_place: '', leaves_at: '', note: '' };
+    f.innerHTML = `<label>Lieu de départ<input name="from" required maxlength="80" placeholder="Parking du stade, gare…"></label>
+      <div class="se-2"><label>Heure de départ<input name="at" type="time"></label><label>Places pour les autres<select name="seats" class="select">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}">${n}</option>`).join('')}</select></label></div>
+      <label>Précision (facultatif)<input name="note" maxlength="140" placeholder="Retour après la 3e mi-temps, coffre plein…"></label><div class="ev-tools"><button class="btn primary" type="submit">${ride ? 'Enregistrer' : 'Proposer ma voiture'}</button></div>`;
+    const v = f.elements; v.from.value = r.from_place; v.at.value = (r.leaves_at || '').slice(0, 5); v.seats.value = String(r.seats); v.note.value = r.note || '';
+    f.lastChild.appendChild(btn('Annuler', 'ghost', done));
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const row = { from_place: v.from.value.trim(), leaves_at: v.at.value || null, seats: +v.seats.value, note: v.note.value.trim() || null };
+      if (!row.from_place) return v.from.focus();
+      const b = f.querySelector('[type=submit]'); b.disabled = true;
+      const { error } = ride ? await sb.from('event_rides').update(row).eq('id', ride.id) : await sb.from('event_rides').insert(Object.assign({ event_id: ev.id }, row));
+      b.disabled = false;
+      if (error) return E.toast(A.errMsg(error));
+      track(ride ? 'ride_edit' : 'ride_offer', { seats: row.seats }); E.toast(ride ? 'Voiture mise à jour.' : 'Merci ! Ta voiture est proposée à l’équipe.');
+      done();
+    };
+    box.replaceChildren(el('div', 'rides-head', `<h3>${ride ? 'Modifier ma voiture' : 'Proposer ma voiture'}</h3>`), f); v.from.focus();
+  }
+  window.RugbyRides = { block };
 })();
 
 </script>

@@ -434,6 +434,12 @@
       root.appendChild(box);
     }
 
+    // Covoiturage (déplacements) : arrive quand il est prêt, sans retarder la fiche
+    if (RI) {
+      const spot = el('div', 'rides-slot'); root.appendChild(spot);
+      RI.block(ev, team_).then(b => { if (b && my === seq) spot.replaceWith(b); else spot.remove(); }).catch(() => spot.remove());
+    }
+
     // Qui vient
     const players = team_.filter(m => m.convoked), staffList = team_.filter(m => !m.convoked);
     const groups = [['yes', 'Présents'], ['maybe', 'Peut-être'], ['no', 'Absents']];

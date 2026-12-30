@@ -6,9 +6,9 @@
   const LEGAL = {
     owner: 'Antoine Simon',            // responsable du traitement, éditeur et directeur de la publication
     email: 'contact.rugbeo@gmail.com', // adresse de contact dédiée (vide : le formulaire de l'appli sert de contact)
-    updated: '4 décembre 2026',
-    version: '2026-12-04-1',
-    changes: 'discussions privées entre membres adultes du club (si le bureau les active) : lues seulement par les participants, messages signalables au bureau, conservées 12 mois après le dernier message'   // résumé affiché aux comptes existants
+    updated: '26 décembre 2026',
+    version: '2026-12-26-1',
+    changes: 'covoiturage pour les déplacements (facultatif) : le lieu et l’heure de départ et les passagers d’une voiture sont vus par l’équipe seulement, et effacés 30 jours après le déplacement'   // résumé affiché aux comptes existants
 
   };
   const $ = s => document.querySelector(s);
@@ -42,6 +42,7 @@
           <tr><td><strong>Profil sportif</strong> (facultatif) : photo, postes, numéro, pied fort, taille, poids, présentation</td><td>Que vos coéquipiers et vos coachs vous reconnaissent, préparer les compositions</td><td>Votre consentement (vous choisissez de le remplir et pouvez l’effacer)</td></tr>
           <tr><td><strong>Infos privées</strong> (facultatif) : téléphone, date de naissance, contact d’urgence, profession</td><td>Que le staff de votre équipe puisse vous joindre, joindre un proche en cas d’urgence, et tenir compte de vos horaires de travail</td><td>Votre consentement</td></tr>
           <tr><td><strong>Vie d’équipe</strong> : stratégies, formations, commentaires, agenda, réponses aux convocations, feuilles de match, demandes d’adhésion, qui a ouvert une stratégie</td><td>Le cœur de l’appli : partager les stratégies, organiser les matchs et entraînements</td><td>Exécution du service (contrat)</td></tr>
+          <tr><td><strong>Covoiturage</strong> (facultatif) : lieu et heure de départ, places, précision, passagers</td><td>Organiser les déplacements de l’équipe</td><td>Exécution du service (contrat)</td></tr>
           <tr><td><strong>Messages du bureau et des coachs</strong> : titre, texte, pièce jointe éventuelle (image ou PDF), date de lecture, « Bien reçu », réponses privées</td><td>Informer les membres du club et de l’équipe, savoir qui a lu, permettre une réponse à l’expéditeur</td><td>Exécution du service</td></tr>
           <tr><td><strong>Discussions entre joueurs</strong> (si le bureau du club les active, adultes seulement) : participants, messages, date de lecture, discussions coupées ou quittées, personnes bloquées, confirmation « 18 ans ou plus », messages signalés avec les messages juste avant</td><td>Permettre aux membres adultes du club de s’écrire, protéger contre les abus (signalement, blocage)</td><td>Exécution du service ; intérêt légitime pour les signalements</td></tr>
           <tr><td><strong>Notifications</strong> : adresse technique de votre appareil</td><td>Vous prévenir des convocations, compos, stratégies, messages et demandes d’adhésion</td><td>Votre consentement (autorisation de l’appareil)</td></tr>
@@ -56,7 +57,7 @@
 
       <h4>3. Qui voit vos données ?</h4>
       <ul>
-        <li><strong>Vos coéquipiers</strong> : votre nom, votre profil sportif, vos réponses aux convocations et ce que vous publiez dans l’équipe.</li>
+        <li><strong>Vos coéquipiers</strong> : votre nom, votre profil sportif, vos réponses aux convocations, votre voiture ou votre place en covoiturage, et ce que vous publiez dans l’équipe.</li>
         <li><strong>Le staff de votre équipe</strong> (coachs, admins) et <strong>la direction de votre club</strong> : en plus, vos infos privées et l’e-mail du parent pour les moins de 15 ans, pour les seuls besoins de l’équipe.</li>
         <li><strong>Messages du bureau et des coachs</strong> : seuls les destinataires choisis à l’envoi les reçoivent. L’expéditeur, le staff de l’équipe (pour un message de coach) et la direction du club voient qui a lu et qui a confirmé. Une réponse n’est vue que par son auteur, l’expéditeur et le staff de l’équipe (pour un message de coach) ; jamais par les autres destinataires. Pour un jeune, les messages vont au parent qui gère son compte, et ses réponses sont aussi visibles par ce parent. Seuls la direction du club et les coachs de son équipe peuvent écrire à un jeune.</li>
         <li><strong>Discussions entre joueurs</strong> : seuls les participants lisent une discussion ; ni le staff ni la direction du club n’y ont accès. Les autres participants voient quand vous avez lu leurs messages et quand vous êtes en train d’écrire. Un message signalé est masqué pour tous et transmis, avec les 10 messages qui le précèdent, à la direction du club (et à l’éditeur de l’appli), qui le supprime ou le rétablit. Les jeunes n’ont pas accès aux discussions.</li>
@@ -82,6 +83,7 @@
         <li><strong>Inscription jamais confirmée</strong> : supprimée après 24 heures.</li>
         <li><strong>Messages du bureau et des coachs</strong>, avec leurs lectures, réponses et pièces jointes : supprimés <strong>12 mois</strong> après l’envoi (ou plus tôt si l’expéditeur les supprime).</li>
         <li><strong>Discussions entre joueurs</strong> : une discussion est supprimée <strong>12 mois</strong> après son dernier message ; un message supprimé par son auteur est effacé tout de suite. <strong>Signalements</strong> : 12 mois.</li>
+        <li><strong>Covoiturage</strong> : effacé 30 jours après le déplacement.</li>
         <li><strong>Mesure d’usage détaillée</strong> : 13 mois. <strong>Compteurs anonymes</strong> : 25 mois.</li>
         <li><strong>Erreurs techniques</strong> : 6 mois. <strong>Essais de code d’invitation</strong> : 24 heures.</li>
         <li><strong>Vos messages</strong> : 2 ans, ou jusqu’à la suppression de votre compte.</li>

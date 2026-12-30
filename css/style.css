@@ -2079,6 +2079,23 @@ button.se-open { cursor: pointer; }
 .cover-line.low { background: var(--danger-soft); color: var(--danger-ink); }
 @media (min-width: 900px) { .cover-lines { grid-template-columns: repeat(6, 1fr); } }
 
+/* ---------- Covoiturage ---------- */
+.rides-slot:empty { display: none; }
+.rides-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.rides-head h3 { margin: 0; font-size: 18px; }
+.rides > p { margin: 0; font-size: 15px; }
+.rides > .btn { align-self: flex-start; }
+.ride { border-top: 1px solid var(--border); padding: 10px 0 4px; display: flex; flex-direction: column; gap: 8px; }
+.ride-top { display: flex; gap: 10px; align-items: flex-start; }
+.ride-top .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ride-top small { display: block; font-size: 14px; color: var(--muted); }
+.ride-free { flex: 0 0 auto; font-size: 13px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: var(--success-soft); color: var(--success-ink); }
+.ride-free.full { background: var(--subtle); color: var(--muted); }
+.ride-people { display: flex; flex-wrap: wrap; gap: 6px; }
+.ride-chip { display: inline-flex; align-items: center; background: var(--subtle); border-radius: 8px; padding: 0 10px; min-height: 32px; font-size: 14px; }
+.ride-chip button { font: inherit; color: var(--muted); background: none; border: none; min-width: 32px; min-height: 32px; margin-right: -10px; cursor: pointer; }
+.ride-form { display: flex; flex-direction: column; gap: 12px; }
+
 /* ---------- Effectif : recherche et filtre ---------- */
 .members-find { display: flex; flex-direction: column; gap: 8px; }
 .members-find input { font: inherit; font-size: 16px; min-height: var(--tap); padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; width: 100%; background: var(--panel); color: var(--text); }
